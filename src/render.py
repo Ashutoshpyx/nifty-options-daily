@@ -166,6 +166,17 @@ def svg_hist(end, sd_pct, be_lo, be_hi, spot, w=560, h=150):
 
 
 # ---------------------------------------------------------------- page
+def closing_panels(panels):
+    result = []
+    for title, headers, rows, note in panels:
+        if title == "15-day decision":
+            body = kv([(E(k), sp("am", E(v)) if k == "Watchlist preference" else E(v)) for k, v in rows])
+        else:
+            body = table([E(h) for h in headers], [[E(v) for v in row] for row in rows]) if rows else ""
+        result.append(panel(E(title), body + '<p class="note">' + E(note) + '</p>', True))
+    return result
+
+
 def render(c):
     ts, vs, m1, pv = c["ts"], c["vs"], c["m1"], c["pv"]
     day = c["day"]
@@ -195,31 +206,8 @@ def render(c):
         tk("OUTLOOK", sp("up" if c["total"] >= 2 else "dn" if c["total"] <= -2 else "am", c["outlook"].upper()), sp("mu", f"{c['total']:+d}")),
     ])
 
-    review = c["trade_review"]
     note = lambda msg: '<p class="note">' + msg + '</p>'
-    chosen = review["chosen"]
-    verdict = "No trade" if review["reasons"] else "Paper candidate"
-    decision = note(f"<b>{verdict}</b> · {E(c['outlook'])} view · {E(chosen or 'No qualifying structure')}. " + E(" ".join(review["reasons"])))
-    if review["week"]:
-        lo,mid,hi,count = review["week"]
-        decision += note(f"Next five sessions: {lo:,.0f} to {hi:,.0f} central historical closing range, median {mid:,.0f}. Based on {count} overlapping windows at similar starting VIX. Today's near-expiry trade spans {c['n_sess']} trading session(s).")
-    if review["validation"]:
-        rate, n = review["validation"]
-        decision += note(f"Historical check: the five-session closing band contained {rate:.0%} of {n} later five-session closes in a rolling replay. This checks the price range only.")
-    decision += note(f"Sell front expiry {c['e1']:%d %b}. Calendar hedges expire {c['calendar_expiry']:%d %b}. Compared {review['total']} eligible structures. All prices are settlement marks before costs.")
-    for name,r in review["picks"].items():
-        risk = (f"Gross maximum loss ₹{r['loss']:,.0f}. Gross maximum profit ₹{r['profit']:,.0f}." if r["loss"] is not None else
-                "Extra short call has unlimited upside loss." if name=="2:1 double calendar" else "One long for one short. Value at front expiry depends on remaining IV.")
-        decision += kv([("Structure",name),("Legs",E(r["legs"])),("Entry", f"₹{abs(r['net']):,.0f} " + ("credit" if r["net"]>0 else "debit")),
-                        ("Risk",risk),("Touched a sold strike",f"{100*r['touch']:.1f}% of {r['count']} historical windows"),
-                        ("Median model P&L",f"₹{r['median']:,.0f} at front expiry, unchanged later IV"),
-                        ("Worst evaluated P&L",f"₹{r['stress']:,.0f} (condor expiry limit, or calendar scenarios including ±10% spot and −3 IV points)")])
-        if r["scenario"]:
-            decision += table(["Later IV at front expiry","Spot unchanged","Spot −10%","Spot +10%"],
-                              [[label,*[f"₹{v:,.0f}" for v in vals]] for label,vals in
-                               zip(["Unchanged","Down 3 points"],r["scenario"])])
-    decision += note("Low VIX favours reviewing a calendar only with positive model decay, positive median scenario P&L, a suitable near/far IV gap and stable VIX. Mild bullishness puts the short call farther away than the short put; mild bearishness reverses the distances. Strong bullish or bearish scores screen only a one-sided put or call calendar respectively. Historical frequencies and scenario P&L are research estimates.")
-    P.append(panel("Trade decision and strike review",decision,True))
+    P.extend(closing_panels(c["closing"]))
     # ---------- scores
     def sbox(name, s, n, verdict):
         col = "up" if verdict == "FAVOURABLE" else "am" if verdict == "SELECTIVE" else "dn"
@@ -229,12 +217,12 @@ def render(c):
     scores = ('<div class="score">' + sbox("IRON CONDOR", c["ic"][0], c["ic"][1], c["ic"][2]) + sbox("2:1 RATIO CALENDAR", c["cal"][0], c["cal"][1], c["cal"][2])
               + f'<div><small>DIRECTION</small><span class="big {dcol}">{c["total"]:+d}</span><br><i class="{dcol}">{dirv}</i></div></div>')
     chg = "<ul>" + "".join(f"<li>{E(x)}</li>" for x in c["changes"]) + "</ul>"
-    P.append(panel("SIGNAL BOARD", scores + '<div class="note">CHANGED SINCE LAST REPORT</div>' + chg))
+    P.append(panel(f"NEAR-EXPIRY SIGNAL BOARD · {c['e1']:%d %b}", scores + '<div class="note">CHANGED SINCE LAST REPORT</div>' + chg))
 
     def checks(items):
         return table(["Check", "Value", "Rule", ""], [[i["label"], E(i["value"]), sp("mu", E(i["rule"])), chip(i["state"])] for i in items])
-    P.append(panel(f"IRON CONDOR CHECKS {c['ic'][0]}/{c['ic'][1]}", checks(c["ic"][3])))
-    P.append(panel(f"2:1 RATIO CALENDAR MARKET CHECKS {c['cal'][0]}/{c['cal'][1]}", checks(c["cal"][3])))
+    P.append(panel(f"NEAR-EXPIRY IRON CONDOR CHECKS {c['ic'][0]}/{c['ic'][1]}", checks(c["ic"][3])))
+    P.append(panel(f"NEAR-EXPIRY 2:1 CALENDAR CHECKS {c['cal'][0]}/{c['cal'][1]}", checks(c["cal"][3])))
     rows = [[i["label"], E(i["value"]), chip(i["state"], "bias")] for i in c["bias_items"]] + \
            [[sp("am", i["label"]), E(i["value"]), chip(i["state"], "bias")] for i in c["sm_items"]]
     votes = table(["Input", "Reading", "Direction"], rows)
@@ -344,9 +332,9 @@ def render(c):
         ivs.append(dict(n=f"{e:%d%b}", x=s.index.values, y=s.iv.values * 100, c=col))
     P.append(panel("IV SMILE % (how much movement options price at different strikes)  (by expiry)", svg_lines(ivs, hlines=[(vs["vix"], "VIX", "#555")], xlabels=("lower strikes", "higher strikes"), yfmt="{:.1f}")))
     if c["w"]:
-        best = next(iter(c["cands"]), None)
-        P.append(panel(f"How NIFTY closed over {c['w']['n']} trading session(s)", note("Each bar counts past closing moves of that size. Taller bars mean more observations. Blue lines mark today’s implied move." + (" Green shading spans the first screened condor’s expiry breakevens. A path can cross a sold strike and finish back inside this area." if best else "")) +
-                       svg_hist(c["w"]["end"], c["sd_pct"], best["be_low"] if best else None, best["be_high"] if best else None, spot)))
+        P.append(panel(f"How NIFTY closed over {c['w']['n']} trading session(s)",
+                       note("Each bar counts past closing moves of that size. Blue lines mark the near-expiry implied move.") +
+                       svg_hist(c["w"]["end"], c["sd_pct"], None, None, spot)))
 
     # ---------- option chain
     ch, m = c["ch1"], m1
@@ -413,33 +401,6 @@ def render(c):
         totals = [f"{n}d {v:+,.0f}" if v is not None else f"{n}d unavailable" for n, v in c["cash_totals"].items()]
         fb += '<div class="note">FII net ' + " / ".join(totals) + '</div>' 
     P.append(panel("FUTURES, FII / DII (foreign and domestic institutional investors)", fb or '<span class="mu">n/a</span>'))
-
-    # ---------- condor desk
-    cands, best = c["cands"], c["best"]
-    if cands:
-        col = lambda v, a, b: "up" if v <= a else "am" if v <= b else "dn"
-        rows = []
-        for r in cands:
-            h_ = r["hist"] or {}
-            both = lambda a_, b_: f'{sp(col(h_[a_], 15, 30), pc(h_[a_]))} | {sp(col(h_[b_], 15, 30), pc(h_[b_]))}' if a_ in h_ and b_ in h_ else (sp(col(h_[a_], 15, 30), pc(h_[a_])) + " | -" if a_ in h_ else "-")
-            rows.append([f"{r['delta']:.2f}", f"{r['buy_put']:.0f}/{r['sell_put']:.0f}P  {r['sell_call']:.0f}/{r['buy_call']:.0f}C",
-                         f"{r['credit']:.1f}", f"₹{r['credit_rs']:,.0f}", f"₹{r['max_loss_rs']:,.0f}", f"{r['be_low']:.0f}-{r['be_high']:.0f}",
-                         f"{r['dist_put_sd']:.1f}/{r['dist_call_sd']:.1f}", sp("up", "Y") if r["outside_walls"] else sp("mu", "n"),
-                         f"{r['g']['theta']:+,.0f}", f"{r['g']['vega']:+,.0f}", f"{r['g']['delta'] / c['m1']['lot']:+.2f}",
-                         both("touch_all", "touch_sim") if "touch_sim" in h_ else both("touch_all", "touch_sim"),
-                         both("lose_all", "lose_sim"),
-                         f"{h_['lose_lo']:.0f}-{h_['lose_hi']:.0f}%" if "lose_lo" in h_ else "-"])
-        hl = next((i for i, r in enumerate(cands) if r is best), None)
-        d = table(["Δ", "Strikes (buy/sell)", "Cr pts (premium collected in points)", "Cr/lot", "Max loss", "Breakevens (zero profit at expiry before costs)", "SD put/call", "Walls", "θ/day (estimated daily decay in rupees)", "Vega (value change for a one-point IV rise)", "NetΔ (combined sensitivity to NIFTY)",
-                   "Touch all|sim (sold strike reached in all windows | similar VIX windows)", "Lose all|sim (expiry loss in all windows | similar VIX windows)", "Lose 95% range"], rows, hl=hl)
-        if best:
-            d += (f'<div class="note"><span class="am">★ UNVALIDATED ILLUSTRATION (not an order or approval)</span> {best["lots"]} lot(s) | book at ₹{best["credit_rs"] * c["pt"]:,.0f}/lot | '
-                  f'stop at ₹{best["credit_rs"] * c["sm"]:,.0f}/lot loss | adjust if Nifty &gt; {best["sell_call"] - ts["atr"] * c["adj"]:,.0f} or &lt; {best["sell_put"] + ts["atr"] * c["adj"]:,.0f} '
-                  f'(rules and size set in config.py)</div>')
-        d += f'<div class="note">First row has lowest observed touch frequency among screened candidates (similar VIX when available), then lowest historical loss frequency and gross maximum loss. Touch = high/low reached a short strike in past windows of the same length; Lose = closed beyond a breakeven; sim = only when VIX was within 20% of today. Windows overlap: about {c['eff_samples']} independent windows in 3 years (the 95% range uses that count, a rough guide only). Descriptive only, not a probability of profit. No costs, slippage or adjustments. Greeks: delta per 1 index point, theta per calendar day, vega per 1 vol point, all in ₹ per lot.</div>'
-    else:
-        d = '<span class="mu">no priced candidates</span>'
-    P.append(panel(f"Additional delta-based condor examples {c['e1']:%d %b}  lot {m1['lot']}  (research candidates, not recommendations)", d, True))
 
     # ---------- history + events
     lg = c["log8"]

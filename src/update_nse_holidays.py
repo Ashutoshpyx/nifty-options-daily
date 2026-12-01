@@ -29,20 +29,17 @@ def _date(value: object) -> dt.date | None:
     try:
         return dt.date.fromisoformat(str(value)[:10])
     except (TypeError, ValueError):
-        return None
+        try:
+            return dt.datetime.strptime(str(value), "%d-%b-%Y").date()
+        except ValueError:
+            return None
 
 
 def _rows(payload: object) -> list[tuple[dt.date, str]]:
     """Accept the current NSE response shape and ignore non-trading categories."""
     items = []
     if isinstance(payload, dict):
-        # F&O is the calendar used by this project. Some NSE responses expose
-        # only CM, so retain it as a documented fallback.
-        items = payload.get("FO", []) or payload.get("CM", [])
-    if not items and isinstance(payload, dict):
-        for value in payload.values():
-            if isinstance(value, list):
-                items.extend(value)
+        items = payload.get("FO", [])
     result = []
     for item in items:
         if not isinstance(item, dict):
@@ -66,7 +63,7 @@ def main() -> None:
         with HOLIDAYS.open(newline="", encoding="utf-8") as handle:
             existing = [(dt.date.fromisoformat(row["date"]), row["name"])
                         for row in csv.DictReader(handle)]
-    merged = sorted(set(existing + rows))
+    merged = sorted(set(existing + [row for row in rows if row[0].weekday() < 5]))
     with HOLIDAYS.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(["date", "name"])

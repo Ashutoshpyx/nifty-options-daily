@@ -13,17 +13,17 @@ import hashlib
 import datetime as dt
 import json
 import sys
+import os
 from pathlib import Path
 from filelock import FileLock
 
 import numpy as np
 import pandas as pd
 
-from . import decision
+from . import closing
 from . import advanced as X
 from . import analysis as A
 from . import data as D
-from . import notify
 from . import render as R
 from .config import (ADJUST_ATR_MULT, CAPITAL, FUT_TOL_HARD, FUT_TOL_WARN, LOT_FALLBACK, MIN_TRADED_PAIRS, PROFIT_TARGET,
                      QUALITY_F_SPREAD_HARD, RISK_PCT, SHOW_PLAN, SPOT_TOL_HARD, SPOT_TOL_WARN, STOP_MULT, STRICT_CALENDAR)
@@ -32,8 +32,11 @@ nan = np.nan
 
 
 def build(args):
+    archive = getattr(args, "replay", None)
     local = any((args.bhav_file, args.hist_file, args.cash_file, args.part_file, args.contract_file))
-    mode = "synthetic" if args.demo else "replay" if local else "exchange"
+    if archive and (local or args.demo or args.date):
+        raise ValueError("Use --replay DATE alone for a saved session")
+    mode = "archive" if archive else "synthetic" if args.demo else "replay" if local else "exchange"
     if args.demo and not all((args.bhav_file, args.hist_file, args.part_file, args.cash_file)):
         raise ValueError("Demo mode requires all four local inputs")
     D.configure_storage(mode)
@@ -42,9 +45,14 @@ def build(args):
 
 
 def build_locked(args, mode):
-    sess = None if mode == "synthetic" else D.nse_session()
+    archive = mode == "archive"
+    saved = D.PROJECT / "data" / "verified_v1"
+    sess = None if mode in ("archive", "synthetic") else D.nse_session()
     warnings = []
-    if args.bhav_file:
+    if archive:
+        day = dt.date.fromisoformat(args.replay)
+        raw = pd.read_csv(saved / "snapshots" / f"nifty_fo_{day}.csv.gz")
+    elif args.bhav_file:
         raw = pd.read_csv(args.bhav_file)
         day = pd.to_datetime(raw["TradDt"].iloc[0]).date()
     else:
@@ -52,7 +60,14 @@ def build_locked(args, mode):
         if start:
             day, raw = start, D.fetch_fo_bhavcopy(start, sess)
         else:
-            day, raw = D.find_latest_bhavcopy(sess)
+            day = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date()
+            holidays, years = X.load_calendar()
+            if day.year not in years:
+                raise ValueError(f"Update NSE holiday coverage for {day.year}")
+            if day.weekday() >= 5 or day in holidays:
+                print(f"Market closed on {day}")
+                return
+            raw = D.fetch_fo_bhavcopy(day, sess)
         if raw is None:
             sys.exit("Could not download the NSE F&O bhavcopy (NSE may be blocking this server or the file "
                      "is not out yet). Try later, or run from your own PC.")
@@ -62,7 +77,7 @@ def build_locked(args, mode):
     completed = D.DATA / f"{day}.complete"
     dated_brief = D.ROOT / "reports" / f"{day}.md"
     def fingerprints():
-        return {"source": mode, "html": hashlib.sha256(out_md.read_bytes()).hexdigest(),
+        return {"format": "closing-15d-terminal-v1", "source": mode, "html": hashlib.sha256(out_md.read_bytes()).hexdigest(),
                 "brief": hashlib.sha256(dated_brief.read_bytes()).hexdigest()}
 
     if (mode == "exchange" and not args.force and completed.exists() and out_md.exists()
@@ -104,7 +119,7 @@ def build_locked(args, mode):
     age_days = (now_ist.date() - day).days
     if age_days > 3:
         warnings.append(f"Latest available session is {age_days} days old; the newest NSE file may not be published or reachable.")
-    full_history = D.update_history(day, sess, float(opts["UndrlygPric"].median()), warnings, args.hist_file)
+    full_history = pd.read_csv(saved/"history/nifty_vix_daily.csv", parse_dates=["date"], index_col="date") if archive else D.update_history(day, sess, float(opts["UndrlygPric"].median()), warnings, args.hist_file)
     hist = full_history.loc[:pd.Timestamp(day)]
     spot_gap = abs(float(opts["UndrlygPric"].median()) / float(hist.loc[pd.Timestamp(day), "n_close"]) - 1) * 100 if pd.Timestamp(day) in hist.index else 0.0
     if spot_gap > SPOT_TOL_HARD:
@@ -114,12 +129,15 @@ def build_locked(args, mode):
     last_ts = pd.Timestamp(day)
     if hist.index[-1] != last_ts or pd.isna(hist.loc[last_ts, "vix"]):
         sys.exit(f"India VIX is missing for {day:%d %b %Y}; refusing to mix today's Nifty with an older VIX. Try again later.")
+    if (len(hist) < 60 or hist.index.has_duplicates or not np.isfinite(hist.iloc[-1][["n_close","n_high","n_low","vix"]]).all()
+            or min(hist.iloc[-1][["n_close","vix"]]) <= 0):
+        raise ValueError("Incomplete NIFTY/VIX or insufficient price history")
     tech = A.technicals(hist)
     ts, vs = A.tech_summary(hist, tech), A.vix_summary(hist, pd.Timestamp(day))
 
     # ---- expiries and chains
     master_dates = master_monthly = None
-    if mode != "synthetic":
+    if mode not in ("synthetic","archive"):
         master = D.load_master(day, sess, args.contract_file)
         master_dates, master_monthly = D.verify_master(master, opts, futs)
     exp_all, monthly, (e1, e2, e3), far_m = A.pick_expiries(opts, day, hol, master_dates, master_monthly)
@@ -163,18 +181,25 @@ def build_locked(args, mode):
 
 
     # ---- FII / DII
-    if args.part_file:
+    if archive:
+        part = None
+    elif args.part_file:
         part = D.summarise_participants(D.parse_participant_text(Path(args.part_file).read_text(), day))
     else:
         part = D.summarise_participants(D.fetch_participant_oi(day, sess))
-    plog = D.load_participants_log()
+    plog = pd.read_csv(saved/"history/participants.csv",index_col="date") if archive else D.load_participants_log()
     pprev = plog[plog.index < ds].iloc[-1].to_dict() if len(plog[plog.index < ds]) else None
     pv = X.participant_view(part, pprev)
-    cash = D.parse_cash_rows(json.loads(Path(args.cash_file).read_text())) if args.cash_file else D.fetch_fii_dii_cash(sess)
+    if archive and ds in plog.index:
+        current = plog.loc[ds]
+        pv = dict(fut_long_pct=current.FII_fut_long_pct, fut_net=current.FII_fut_net, opt_bias=current.FII_opt_bias)
+        if pprev:
+            pv["d_fut_net"] = current.FII_fut_net - pprev["FII_fut_net"]
+    cash = None if archive else D.parse_cash_rows(json.loads(Path(args.cash_file).read_text())) if args.cash_file else D.fetch_fii_dii_cash(sess)
     if cash and cash["FII"]["date"].date() != day:
         warnings.append(f"FII/DII cash numbers are dated {cash['FII']['date']:%d %b}, not {day:%d %b}.")
         cash = None
-    all_cash = D.merged_cash(cash)
+    all_cash = pd.read_csv(saved/"history/fii_dii_cash.csv",index_col="date") if archive else D.merged_cash(cash)
     clog = all_cash.loc[:ds]
     if not pv:
         warnings.append("FII/DII participant OI not available today.")
@@ -234,22 +259,6 @@ def build_locked(args, mode):
     outlook = ("Insufficient data" if len(b_items) < 4 else "Bullish" if total >= 4 else "Mildly bullish" if total >= 2 else "Bearish" if total <= -4
                else "Mildly bearish" if total <= -2 else "Neutral / range")
 
-    # ---- iron condor desk
-    cands = A.condor_candidates(ch1, in1, m1, total if outlook != "Insufficient data" else 0)
-    for r in cands:
-        legs = [(ch1, in1, r["buy_put"], "PE", +1), (ch1, in1, r["sell_put"], "PE", -1),
-                (ch1, in1, r["sell_call"], "CE", -1), (ch1, in1, r["buy_call"], "CE", +1)]
-        r["g"] = X.position_greeks(legs, m1["lot"])
-        r["hist"] = X.condor_history(w, spot, r["sell_put"], r["sell_call"], r["be_low"], r["be_high"], vs["vix"], n_eff=max(len(w["end"]) // n_sess, 1)) if w else {}
-        r["lots"] = X.lots_for_risk(r["max_loss_rs"], CAPITAL, RISK_PCT) if SHOW_PLAN else None
-    def touch_rate(row):
-        history = row["hist"]
-        return history.get("touch_sim", history.get("touch_all", float("inf")))
-
-    cands.sort(key=lambda r: (touch_rate(r), r["hist"].get("lose_sim", r["hist"].get("lose_all", 100)),
-                              r["max_loss_rs"]))
-    best = cands[0] if SHOW_PLAN and w and cands else None
-
     # ---- what changed
     log = D.load_metrics_log()
     prev = log[log.index < ds].iloc[-1] if len(log[log.index < ds]) else None
@@ -283,9 +292,6 @@ def build_locked(args, mode):
     if exc:
         _, u90, d90 = exc[2]
         ladder += [(spot + u90, "90% history up", "hist"), (spot - d90, "90% history down", "hist")]
-    if best:
-        ladder += [(best["sell_call"], "Screen candidate short call", "trade"), (best["sell_put"], "Screen candidate short put", "trade")]
-
     upcoming = [f"{r.date:%d %b}  {r.event}  {'' if pd.isna(r.impact) else r.impact}" for r in ev[ev.date > pd.Timestamp(day)].head(6).itertuples()] if not ev.empty and D.event_coverage(ev, day, e1) else []
 
     all_metrics = D.merged_metrics(day, dict(
@@ -293,39 +299,28 @@ def build_locked(args, mode):
         max_pain=m1["max_pain"], put_wall=m1["put_wall"], call_wall=m1["call_wall"], atm_iv_e1=round(m1["atm_iv"], 2),
         atm_iv_e2=round(m2["atm_iv"], 2), adx=round(ts["adx"], 1), rsi=round(ts["rsi"], 1), ic_score=ic[0], cal_score=cal[0],
         bias_score=b_pts, smart_score=sm_pts,
-        fii_fut_long_pct=round(part["FII"]["fut_long_pct"], 1) if part and "FII" in part else nan))
+        fii_fut_long_pct=round(pv["fut_long_pct"], 1) if pv else nan))
     log8 = all_metrics.loc[:ds].tail(8)
 
-    trade_review = decision.review(ch1, chains[e2], in1, infos[e2], m1, vs, ts, outlook, w, X.window_stats(hist, 5), events_until(e1))
-    if age_days > 3:
-        trade_review["reasons"].append("Report is more than three calendar days old.")
-    ctx = dict(trade_review=trade_review,
+    closing_panels = closing.analyse(day, opts, exp_all, chains, infos, mets, hist, ts, vs,
+                                    clog.loc[ds].to_dict() if ds in clog.index else {},
+                                    pv["fut_long_pct"] if pv else nan, hol, covered)
+    ctx = dict(closing=closing_panels,
         cash_totals=cash_totals, day=day, ts=ts, vs=vs, m1=m1, pv=pv, part=part, fut=fut, clog=clog, warnings=warnings, changes=changes,
         e1=e1, exps=[e1, e2, e3], mets=mets, chains=chains, ch1=ch1, hist=hist, tech=tech,
         ic=ic, cal=cal, b_pts=b_pts, bias_items=b_items, sm_pts=sm_pts, sm_items=sm_items, total=total, outlook=outlook,
         n_sess=n_sess, sd_pct=sd_pct, touch=touch, outside=outside, rich=rich, str_theta=straddle_theta, pins=pins, exc=exc,
         vcond=vcond, vrp_pct=vrp_pct, d_n=d_n, d_v=d_v, pf=pf, tot_pcr=tot_pcr, bu_rows=bu_rows, bu_share=bu_share,
-        build3=build3, old_date=old_date, ladder=ladder, cands=cands, best=best, calendar_expiry=e2,
+        build3=build3, old_date=old_date, ladder=ladder,  calendar_expiry=e2,
         age_days=age_days, generated=f"{now_ist:%d %b %H:%M} IST", w=w, show_plan=SHOW_PLAN, eff_samples=(len(w['end']) // n_sess if w else 0), log8=log8, events=upcoming, risk_pct=RISK_PCT, pt=PROFIT_TARGET, sm=STOP_MULT, adj=ADJUST_ATR_MULT)
     page = R.render(ctx)
     docs = D.ROOT / "docs"
     docs.mkdir(exist_ok=True)
 
 
-    brief = [f"# Nifty options brief - {day:%a %d %b %Y}", "",
-             f"NIFTY {ts['close']:,.1f} ({ts['chg_pct']:+.2f}%) | VIX {vs['vix']:.2f} (at or above {vs['pctile']:.0f}% of past-year readings, {'high' if vs['pctile'] >= 75 else 'low' if vs['pctile'] <= 25 else 'middle range'} expected volatility relative to history) | Trend {ts['trend']}, ADX {ts['adx']:.0f} (trend strength)",
-             f"Expiry {e1:%d %b} ({m1['dte']}d): ATM IV {m1['atm_iv']:.1f}% (annualised volatility priced near spot) | estimated move to expiry ±{m1['sd_move']:.0f} | straddle {m1['straddle']:.0f} | PCR {m1['pcr_oi']:.2f} ({100*m1['pcr_oi']:.0f} open puts per 100 calls, {'mild bullish vote' if m1['pcr_oi'] > 1.2 else 'mild bearish vote' if m1['pcr_oi'] < 0.7 else 'neutral vote'} in the model)",
-             f"Walls (possible support / resistance): put {m1['put_wall']:.0f} / call {m1['call_wall']:.0f} | max pain {m1['max_pain']:.0f} (smallest payout at expiry) | gamma-OI strikes (where many options are sensitive to a price move) {', '.join(f'{p:.0f}' for p in pins)}",
-             f"FII futures long {pv['fut_long_pct']:.0f}% | institutional positioning score {sm_pts:+d} ({sm_bias})" if pv else "FII data n/a",
-             f"IRON CONDOR {ic[0]}/{ic[1]} {ic[2]} | 2:1 RATIO CALENDAR {cal[0]}/{cal[1]} {cal[2]} | OUTLOOK {outlook} ({total:+d})"]
-    brief.append("Range strategy review: " + (trade_review["chosen"] or "None") + " | " + ("No trade: " + " ".join(trade_review["reasons"]) if trade_review["reasons"] else "Paper candidate"))
-    if best:
-        brief.append(f"Best condor: {best['buy_put']:.0f}/{best['sell_put']:.0f}P {best['sell_call']:.0f}/{best['buy_call']:.0f}C credit {best['credit']:.1f}, max loss ₹{best['max_loss_rs']:,.0f}, past-loss {best['hist'].get('lose_all', nan):.0f}%")
-    brief.append(f"\nFull dashboard: docs/{ds}.html")
-    if mode != "exchange":
-        brief.insert(1, warnings[0])
-    if events_until(e1) is None:
-        brief.append("Event coverage unverified. Neither strategy received an event point.")
+    brief_text = closing.markdown(day, closing_panels)
+    if warnings:
+        brief_text += "\n\n" + " ".join(warnings)
     D.save_snapshot(opts, futs, day)
     D.append_participants(day, part)
     if cash:
@@ -334,7 +329,6 @@ def build_locked(args, mode):
     if args.hist_file is None:
         D.atomic_write(D.HIST_FILE, lambda path: full_history.to_csv(path))
     reports = D.ROOT / "reports"
-    brief_text = "\n".join(brief)
     D.atomic_write(docs / f"{ds}.html", lambda path: path.write_text(page, encoding="utf-8"))
     D.atomic_write(reports / f"{ds}.md", lambda path: path.write_text(brief_text, encoding="utf-8"))
     newest = max(path.stem for path in docs.glob("????-??-??.html"))
@@ -343,14 +337,16 @@ def build_locked(args, mode):
         D.atomic_write(reports / "latest.md", lambda path: path.write_text(brief_text, encoding="utf-8"))
     D.atomic_write(completed, lambda path: path.write_text(json.dumps(fingerprints())))
     print("Report written:", docs / f"{ds}.html")
-    if mode == "exchange" and ds == newest:
-        notify.send("\n".join(brief[:8]))
+    if mode == "exchange" and ds == newest and os.getenv("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
+            print(f"published={day}", file=stream)
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     for a in ("--bhav-file", "--hist-file", "--part-file", "--cash-file", "--contract-file", "--date"):
         ap.add_argument(a)
+    ap.add_argument("--replay", metavar="YYYY-MM-DD", help="Rebuild an archived session offline in runs/archive")
     ap.add_argument("--demo", action="store_true")
     ap.add_argument("--force", action="store_true")
     build(ap.parse_args())
