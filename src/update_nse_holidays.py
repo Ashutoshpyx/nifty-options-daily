@@ -63,7 +63,9 @@ def main() -> None:
         with HOLIDAYS.open(newline="", encoding="utf-8") as handle:
             existing = [(dt.date.fromisoformat(row["date"]), row["name"])
                         for row in csv.DictReader(handle)]
-    merged = sorted(set(existing + [row for row in rows if row[0].weekday() < 5]))
+       by_date = {day: name for day, name in rows if day.weekday() < 5}
+    by_date.update(dict(existing))  # one row per date; the name already on file wins
+    merged = sorted(by_date.items())
     with HOLIDAYS.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(["date", "name"])
