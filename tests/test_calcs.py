@@ -1,5 +1,6 @@
 """Run:  python -m unittest tests.test_calcs -v"""
 import unittest
+from datetime import date
 
 import numpy as np
 import pandas as pd
@@ -237,13 +238,45 @@ class TestAuditFive(unittest.TestCase):
         with self.assertRaises(ValueError):
             A.validate_expiries([pd.Timestamp("2026-11-22")], hol)          # Sunday
 
-    def test_shipped_calendar_complete(self):
+    # NSE Futures & Options weekday holidays for 2026, copied from the official circulars:
+    #   NSE/FAOP/71777 (12 Dec 2025): 15 weekday holidays
+    #   NSE/FAOP/72262: added 15 Jan 2026 (Maharashtra municipal election)
+    # Currency-derivative-only days (19 Feb, 19 Mar, 1 Apr, 26 Aug) are NOT F&O holidays.
+    # Weekend days (15 Feb, 21 Mar, 15 Aug, 8 Nov Muhurat) are not listed here either.
+    NSE_FNO_HOLIDAYS_2026 = {
+        "2026-01-15", "2026-01-26", "2026-03-03", "2026-03-26", "2026-03-31", "2026-04-03",
+        "2026-04-14", "2026-05-01", "2026-05-28", "2026-06-26", "2026-09-14", "2026-10-02",
+        "2026-10-20", "2026-11-10", "2026-11-24", "2026-12-25",
+    }
+
+    def test_shipped_calendar_2026_matches_nse(self):
         hol, years = X.load_calendar()
         self.assertIn(2026, years)
-        self.assertEqual(sum(1 for d in hol if d.year == 2026), 16)       # 15 base + 15 Jan F&O closure
-        self.assertIn(pd.Timestamp("2026-01-15").date(), hol)
+        got = {d.isoformat() for d in hol if d.year == 2026}
+        # on failure unittest prints exactly which dates are extra (+) or missing (-)
+        self.assertEqual(got, self.NSE_FNO_HOLIDAYS_2026)
         self.assertEqual(X.trading_days_to("2026-01-14", "2026-01-16", hol), 1)
-        self.assertIn(pd.Timestamp("2026-11-24").date(), hol)
+
+    def test_shipped_calendar_every_year_is_sane(self):
+        """Works for any year added later (2027 etc.): no weekend dates, no duplicates, believable count."""
+        hol, years = X.load_calendar()
+        for y in years:
+            days = sorted(d for d in hol if d.year == y)
+            listing = ", ".join(f"{d} {d.strftime('%a')}" for d in days)
+            self.assertEqual(len(days), len(set(days)), f"{y}: duplicate dates: {listing}")
+            self.assertEqual([d for d in days if d.weekday() >= 5], [],
+                             f"{y}: weekend dates do not belong in the holiday list: {listing}")
+            self.assertTrue(8 <= len(days) <= 25, f"{y}: unusual holiday count {len(days)}: {listing}")
+
+    def test_shipped_calendar_covers_current_year(self):
+        """Fails on 1 Jan if the new year's NSE list has not been added yet, instead of giving wrong day counts."""
+        _, years = X.load_calendar()
+        self.assertIn(date.today().year, years,
+                      "Add this year's NSE F&O holidays (NSE publishes the circular each December).")
+
+    def test_trading_days_across_new_year(self):
+        d, e = pd.Timestamp("2026-12-31"), pd.Timestamp("2027-01-04")     # Thu -> Mon
+        self.assertEqual(X.trading_days_to(d, e, holidays=[]), 2)         # Fri 1 Jan + Mon 4 Jan
 
 
 class TestAuditSix(unittest.TestCase):
