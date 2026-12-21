@@ -1,6 +1,5 @@
 """Run:  python -m unittest tests.test_calcs -v"""
 import unittest
-from datetime import date
 
 import numpy as np
 import pandas as pd
@@ -111,10 +110,12 @@ class TestAuditThree(unittest.TestCase):
             self.assertLessEqual(max(cl["levels"]) - min(cl["levels"]) if "levels" in cl else 0, 40)
         self.assertTrue(all(cl["n"] <= 2 for cl in z))             # 100,135,170 must not chain into one
 
-    def test_trading_days_with_holiday(self):
-        d, e = pd.Timestamp("2026-11-20"), pd.Timestamp("2026-11-24")     # Fri -> Tue
-        self.assertEqual(X.trading_days_to(d, e, holidays=[]), 2)
-        self.assertEqual(X.trading_days_to(d, e, holidays=[pd.Timestamp("2026-11-23").date()]), 1)
+    def test_estimated_sessions_use_weekdays(self):
+        # Count (Fri, Tue] and (Thu, Fri], even in a year with no files.
+        self.assertEqual(X.trading_days_to("2026-11-20", "2026-11-24"), 2)
+        self.assertEqual(X.trading_days_to("2026-12-24", "2026-12-25"), 1)
+        with self.assertRaises(ValueError):
+            X.trading_days_to("2026-11-24", "2026-11-24")
 
     def test_bias_skips_missing_inputs(self):
         ts = dict(close=100.0, ema20=np.nan, ema50=90.0, macd_hist=1.0, rsi=np.nan)
@@ -230,53 +231,39 @@ class TestAuditFive(unittest.TestCase):
         self.assertAlmostEqual(g["gamma"], (price(S0 + h) - 2 * price(S0) + price(S0 - h)) / h ** 2, places=6)
         self.assertNotAlmostEqual(g["delta"], g["delta_fwd"], places=4)       # the two conventions differ
 
-    def test_expiry_on_holiday_or_weekend_rejected(self):
-        hol = [pd.Timestamp("2026-11-24").date()]
-        A.validate_expiries([pd.Timestamp("2026-11-23")], hol)              # Monday, fine
-        with self.assertRaises(ValueError):
-            A.validate_expiries([pd.Timestamp("2026-11-24")], hol)
-        with self.assertRaises(ValueError):
-            A.validate_expiries([pd.Timestamp("2026-11-22")], hol)          # Sunday
+    def test_reject_unlisted_or_weekend_expiry(self):
+        shifted = pd.Timestamp("2026-11-23")
+        A.validate_expiries([shifted], [shifted])
+        with self.assertRaisesRegex(ValueError, "Unlisted"):
+            A.validate_expiries(["2026-11-24"], [shifted])
+        with self.assertRaisesRegex(ValueError, "weekend"):
+            A.validate_expiries(["2026-11-22"], ["2026-11-22"])
 
-    # NSE Futures & Options weekday holidays for 2026, copied from the official circulars:
-    #   NSE/FAOP/71777 (12 Dec 2025): 15 weekday holidays
-    #   NSE/FAOP/72262: added 15 Jan 2026 (Maharashtra municipal election)
-    # Currency-derivative-only days (19 Feb, 19 Mar, 1 Apr, 26 Aug) are NOT F&O holidays.
-    # Weekend days (15 Feb, 21 Mar, 15 Aug, 8 Nov Muhurat) are not listed here either.
-    NSE_FNO_HOLIDAYS_2026 = {
-        "2026-01-15", "2026-01-26", "2026-03-03", "2026-03-26", "2026-03-31", "2026-04-03",
-        "2026-04-14", "2026-05-01", "2026-05-28", "2026-06-26", "2026-09-14", "2026-10-02",
-        "2026-10-20", "2026-11-10", "2026-11-24", "2026-12-25",
-    }
+    def test_master_confirms_shifted_monthly_in_next_year(self):
+        dates = pd.to_datetime(["2026-12-29", "2027-01-05", "2027-01-12", "2027-01-25"])
+        opts = pd.DataFrame({"XpryDt": dates})
+        _, monthly, weekly, far = A.pick_expiries(
+            opts, "2026-12-21", master_expiries=dates, master_monthly={dates[0], dates[-1]})
+        self.assertEqual(weekly, list(dates[:3]))
+        self.assertEqual(far, dates[-1])
+        self.assertIn(far, monthly)
 
-    def test_shipped_calendar_2026_matches_nse(self):
-        hol, years = X.load_calendar()
-        self.assertIn(2026, years)
-        got = {d.isoformat() for d in hol if d.year == 2026}
-        # on failure unittest prints exactly which dates are extra (+) or missing (-)
-        self.assertEqual(got, self.NSE_FNO_HOLIDAYS_2026)
-        self.assertEqual(X.trading_days_to("2026-01-14", "2026-01-16", hol), 1)
+    def test_replay_monthly_needs_evidence(self):
+        dates = pd.to_datetime(["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-29"])
+        opts = pd.DataFrame({"XpryDt": dates})
+        with self.assertRaisesRegex(ValueError, "No confirmed far monthly"):
+            A.pick_expiries(opts, "2026-11-30", master_monthly=set())
 
-    def test_shipped_calendar_every_year_is_sane(self):
-        """Works for any year added later (2027 etc.): no weekend dates, no duplicates, believable count."""
-        hol, years = X.load_calendar()
-        for y in years:
-            days = sorted(d for d in hol if d.year == y)
-            listing = ", ".join(f"{d} {d.strftime('%a')}" for d in days)
-            self.assertEqual(len(days), len(set(days)), f"{y}: duplicate dates: {listing}")
-            self.assertEqual([d for d in days if d.weekday() >= 5], [],
-                             f"{y}: weekend dates do not belong in the holiday list: {listing}")
-            self.assertTrue(8 <= len(days) <= 25, f"{y}: unusual holiday count {len(days)}: {listing}")
-
-    def test_shipped_calendar_covers_current_year(self):
-        """Fails on 1 Jan if the new year's NSE list has not been added yet, instead of giving wrong day counts."""
-        _, years = X.load_calendar()
-        self.assertIn(date.today().year, years,
-                      "Add this year's NSE F&O holidays (NSE publishes the circular each December).")
+    def test_invalid_contract_dates_are_rejected(self):
+        from src import data as D
+        for key in ("TradDt", "XpryDt"):
+            broken = self.rows()
+            broken.loc[0, key] = None
+            with self.assertRaisesRegex(ValueError, "Missing trade date or expiry"):
+                D.prepare_nifty(broken)
 
     def test_trading_days_across_new_year(self):
-        d, e = pd.Timestamp("2026-12-31"), pd.Timestamp("2027-01-04")     # Thu -> Mon
-        self.assertEqual(X.trading_days_to(d, e, holidays=[]), 2)         # Fri 1 Jan + Mon 4 Jan
+        self.assertEqual(X.trading_days_to("2026-12-31", "2027-01-04"), 2)
 
 
 class TestAuditSix(unittest.TestCase):

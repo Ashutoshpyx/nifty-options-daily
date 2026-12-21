@@ -46,9 +46,9 @@ class TestAuditControls(unittest.TestCase):
         dates = pd.bdate_range("2026-11-16", periods=5).strftime("%Y-%m-%d")
         log = pd.DataFrame({"fii_buy": 11., "fii_sell": 10., "fii_net": 1.}, index=dates)
         day = dt.date(2026, 11, 20)
-        self.assertEqual(D.cash_window(log, day, 5, []), 5.)
+        self.assertEqual(D.cash_window(log, day, 5, dates), 5.)
         for partial in (log.iloc[:-1], log.drop(dates[1]), log.assign(fii_net=8.)):
-            self.assertIsNone(D.cash_window(partial, day, 5, []))
+            self.assertIsNone(D.cash_window(partial, day, 5, dates))
         bad = dict(category="FII", date="20-Nov-2026", buyValue=20, sellValue=10, netValue=50)
         with self.assertRaises(ValueError):
             D.parse_cash_rows([bad])
@@ -71,11 +71,11 @@ class TestAuditControls(unittest.TestCase):
         dates = pd.to_datetime(["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-29"])
         options = pd.DataFrame({"XpryDt": dates[:-1]})
         with self.assertRaisesRegex(ValueError, "Missing option chain"):
-            A.pick_expiries(options, "2026-11-30", [], set(dates), {dates[-1]})
+            A.pick_expiries(options, "2026-11-30", master_expiries=set(dates), master_monthly={dates[-1]})
         with self.assertRaises(ValueError):
             A.validate_expiries([pd.Timestamp("2026-12-02")], [])
         with self.assertRaises(ValueError):
-            A.pick_expiries(options, "2026-11-30", [])
+            A.pick_expiries(options, "2026-11-30")
         master = pd.DataFrame([dict(FinInstrmId=1, FinInstrmNm="OPTIDX", XpryDt=dates[0], StrkPric=25000,
                                     OptnTp="CE", NewBrdLotQty=65, StockNm="NIFTY26D0125000CE")])
         with self.assertRaisesRegex(ValueError, "disagree"):

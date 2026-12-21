@@ -39,6 +39,7 @@ hist[["n_open", "n_high", "n_low", "n_close", "vix"]].to_csv(OUT / "hist.csv")
 
 expiries = pd.to_datetime(["2026-11-17", "2026-11-23", "2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22",
                            "2026-12-29", "2027-01-25", "2027-02-23"])
+monthly_expiries = set(pd.to_datetime(["2026-11-23", "2026-12-29", "2027-01-25", "2027-02-23"]))
 strikes = np.arange(21000, 29001, 50)
 fii_long, fii_short = 160000, 110000
 for D_ in DAYS:
@@ -69,6 +70,9 @@ for D_ in DAYS:
                                  OpnIntrst=oi, ChngInOpnIntrst=int(rng.normal(0, oi * 0.12)),
                                  TtlTradgVol=int(oi * abs(rng.normal(0.6, 0.3))), TtlTrfVal=0, TtlNbOfTxsExctd=0,
                                  SsnId="F1", NewBrdLotQty=65, Rmks=""))
+        # Match real snapshots: NIFTY futures only on the synthetic monthly dates.
+        if e not in monthly_expiries:
+            continue
         fpx = round(F, 2)
         rows.append(dict(TradDt=D_.strftime("%Y-%m-%d"), BizDt=D_.strftime("%Y-%m-%d"), Sgmt="FO", Src="NSE",
                          FinInstrmTp="IDF", FinInstrmId=0, ISIN="", TckrSymb="NIFTY", SctySrs="",

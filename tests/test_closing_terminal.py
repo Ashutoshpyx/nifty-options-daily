@@ -3,14 +3,13 @@ from pathlib import Path
 import unittest
 
 import pandas as pd
-from src import advanced as X, analysis as A, closing, data as D, render
+from src import analysis as A, closing, data as D, render
 
 
 class ClosingTerminal(unittest.TestCase):
     def test_session_and_strategy_rules(self):
-        holidays = {dt.date(2026,11,24),dt.date(2026,12,10)}
-        entry, target, exit_day = closing.schedule(dt.date(2026,11,23),holidays,{2026})
-        self.assertEqual((entry.day,target.day,exit_day.day),(25,10,9))
+        entry, target, exit_day = closing.schedule(dt.date(2026,11,23))
+        self.assertEqual((entry.day,target.day,exit_day.day),(24,9,9))
         cal = {s: {"iv":17, "far_iv":15.5} for s in ("pe","ce")}
         tech, vs = {"adx":17}, {"pctile":40, "chg5_pct":-3}
         def pick():
@@ -30,9 +29,10 @@ class ClosingTerminal(unittest.TestCase):
         tech = A.tech_summary(hist,A.technicals(hist))
         vs = A.vix_summary(hist,pd.Timestamp(day))
         panels = closing.analyse(day,opts,opts.XpryDt.drop_duplicates(),{},{},{},hist,tech,vs,
-                                 {"fii_net":6305,"dii_net":-2306},23.8,*X.load_calendar())
+                                 {"fii_net":6305,"dii_net":-2306},23.8)
         for content in [closing.markdown(day,panels),"".join(render.closing_panels(panels))]:
             for phrase in ("Iron condor","25,294 to 27,007","Sell 2 × 27,500 CE · 22 Dec",
                            "Buy 1 × 27,500 CE · 29 Dec","Buy 1 × 24,800 PE","Sell 1 × 25,000 PE"):
                 self.assertIn(phrase,content)
             self.assertNotIn("Median model P&L",content)
+            self.assertIn("weekday estimates",content)
