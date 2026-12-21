@@ -20,7 +20,7 @@ jobs:
   report:
     if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,9 +29,6 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -t .
-      - name: Refresh NSE trading holidays
-        continue-on-error: true
-        run: python -m src.update_nse_holidays
       - name: Generate closing report
         id: build
         run: python -m src.build_report ${{ inputs.force && '--force' || '' }}
@@ -48,9 +45,10 @@ jobs:
       - name: Send optional email and Telegram brief
         if: steps.build.outputs.published != ''
         env:
-          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          REPORT_DAY: ${{ steps.build.outputs.published }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS || secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
-          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO || secrets.MAIL_TO }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
@@ -59,11 +57,12 @@ jobs:
           import os
           from src import notify
           text = Path("reports/latest.md").read_text()
-          if os.getenv("GMAIL_ADDRESS") and not notify._send_email(text):
+          workbook = Path("reports/ema") / f"ema-{os.environ['REPORT_DAY']}.xlsx"
+          if os.getenv("GMAIL_ADDRESS") and not notify._send_email(text, workbook):
               raise SystemExit("Email delivery failed. Check Gmail secrets.")
           if os.getenv("TELEGRAM_BOT_TOKEN"):
               sections = text.split("## ")
-              brief = "\n".join(s for s in sections if s.startswith(("15-day decision", "Iron condor", "Two-sided")))
+              brief = "\n".join(s for s in sections if s.startswith(("Market-based trade plan", "15-day decision", "Iron condor", "Two-sided")))
               if not notify._send_telegram(brief[:4000]):
                   raise SystemExit("Telegram delivery failed. Check Telegram secrets.")
           PY
@@ -74,6 +73,7 @@ jobs:
           path: |
             docs/index.html
             reports/latest.md
+            reports/ema/ema-${{ steps.build.outputs.published }}.xlsx
       - uses: actions/upload-pages-artifact@v3
         if: vars.PUBLISH_PAGES != 'false' && steps.build.outputs.published != ''
         with:
