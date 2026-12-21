@@ -100,16 +100,35 @@ def nse_session():
 
 # ---------------------------------------------------------------- F&O bhavcopy
 def fetch_fo_bhavcopy(day, session):
+    """Only two explicit HTTP 404s mean no dated file is available yet.
+
+    A missing file does not establish why the exchange has no publication.
+    Authentication, network, server, parsing and corrupt ZIP errors must
+    stay visible as failed runs. Never substitute a previous day's prices.
+    """
     url = ("https://nsearchives.nseindia.com/content/fo/"
            f"BhavCopy_NSE_FO_0_0_0_{day:%Y%m%d}_F_0000.csv.zip")
+    failure = None
     for _ in range(2):
         try:
-            r = session.get(url, timeout=45)
-            if r.status_code == 200 and len(r.content) > 1000:
-                z = zipfile.ZipFile(io.BytesIO(r.content))
-                return pd.read_csv(z.open(z.namelist()[0]))
-        except Exception:
-            pass
+            response = session.get(url, timeout=45)
+            if response.status_code == 404:
+                continue
+            if response.status_code != 200:
+                raise RuntimeError(f"HTTP {response.status_code}")
+            if len(response.content) <= 1000:
+                raise ValueError("short archive")
+            with zipfile.ZipFile(io.BytesIO(response.content)) as z:
+                members = [name for name in z.namelist() if name.lower().endswith(".csv")]
+                if len(members) != 1:
+                    raise ValueError("expected one CSV in the NSE F&O archive")
+                with z.open(members[0]) as stream:
+                    return pd.read_csv(stream)
+        except (requests.RequestException, RuntimeError, OSError, zipfile.BadZipFile,
+                ValueError, EOFError) as err:
+            failure = err
+    if failure is not None:
+        raise RuntimeError(f"NSE F&O bhavcopy for {day} failed: {failure}") from failure
     return None
 
 
@@ -150,6 +169,8 @@ def prepare_nifty(raw):
     futs = df[df["FinInstrmTp"].astype(str).str.strip() == "IDF"].copy()
     if len(opts):
         both = pd.concat([opts, futs])
+        if both[["TradDt", "XpryDt"]].isna().any().any():
+            raise ValueError("Missing trade date or expiry in NIFTY contracts")
         if both["TradDt"].nunique() != 1:
             raise ValueError(f"file mixes trade dates: {sorted(d.strftime('%Y-%m-%d') for d in both['TradDt'].unique())}")
         numeric = [c for c in ("StrkPric", "OpnPric", "HghPric", "LwPric", "ClsPric", "LastPric", "PrvsClsgPric", "UndrlygPric",
@@ -296,14 +317,19 @@ def parse_cash_rows(rows):
     return out or None
 
 
-def cash_window(log, day, sessions, holidays, observed_sessions=()):
-    if log.empty:
+def cash_window(log, day, sessions, observed_sessions):
+    """Use the NIFTY price history as the independent record of market sessions.
+
+    This includes any recorded special session. An absent cash row on an
+    observed session must make the window unavailable, not pull in an older
+    cash print. Clip the price index at the report date for offline replays.
+    """
+    if log.empty or log.index.has_duplicates or sessions < 1:
         return None
-    dates = pd.bdate_range(end=day, periods=sessions, freq="C", holidays=holidays)
-    # Retain any extra observed trading sessions, including weekend special sessions.
-    extra = pd.DatetimeIndex(observed_sessions)
-    dates = dates.union(extra[(extra >= dates[0]) & (extra <= pd.Timestamp(day))]).sort_values()[-sessions:]
-    if dates[-1].date() != day:
+    end = pd.Timestamp(day)
+    observed = pd.DatetimeIndex(observed_sessions).normalize()
+    dates = observed[observed <= end].sort_values()[-sessions:]
+    if len(dates) != sessions or dates.has_duplicates or dates[-1] != end:
         return None
     values = log.reindex(dates.strftime("%Y-%m-%d"))[["fii_buy", "fii_sell", "fii_net"]]
     if not np.isfinite(values.to_numpy()).all():

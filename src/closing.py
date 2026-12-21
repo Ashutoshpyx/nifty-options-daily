@@ -12,17 +12,17 @@ MIN_VOLUME = 50  # traded contracts at every chosen strike
 MIN_IV_EDGE = 1.0  # percentage points, required on BOTH sides for calendar preference
 
 
-def schedule(day, holidays, years):
-    def open_day(d, step):
-        while True:
-            if d.year not in years:
-                raise ValueError(f"Update NSE holiday coverage for {d.year}.")
-            if d.weekday() < 5 and d not in holidays:
-                return d
-            d += dt.timedelta(days=step)
-    entry = open_day(day + dt.timedelta(days=1), 1)
+def schedule(day):
+    """Plan in weekdays, without assuming future closures are known.
+
+    The next weekday is the estimated entry. Keep the 15 calendar day
+    horizon, rolling a weekend target back to Friday. These projected
+    dates never replace the actual expiries listed in the option chain.
+    """
+    entry = (pd.Timestamp(day) + pd.offsets.BDay(1)).date()
     target = entry + dt.timedelta(days=HOLD_DAYS)
-    return entry, target, open_day(target, -1)
+    exit_day = pd.offsets.BDay().rollback(pd.Timestamp(target)).date()
+    return entry, target, exit_day
 
 
 def traded(chain, side):
@@ -89,12 +89,12 @@ def fmt(value, pattern):
     return format(value, pattern) if pd.notna(value) and np.isfinite(value) else "unavailable"
 
 
-def analyse(day, opts, exps, chains, infos, mets, hist, ts, vs, cash, long_pct, holidays, years):
-    entry, target, exit_day = schedule(day, holidays, years)
+def analyse(day, opts, exps, chains, infos, mets, hist, ts, vs, cash, long_pct, *, selection=None):
+    entry, target, exit_day = schedule(day)
     dates = sorted(e for e in exps if e.date() > exit_day)[:2]
     if len(dates) < 2:
         raise ValueError("Two listed expiries after the planned exit are required")
-    A.validate_expiries(dates, holidays)
+    A.validate_expiries(dates, opts["XpryDt"].unique())
     for expiry in dates:
         if expiry not in chains:
             chains[expiry], infos[expiry] = A.build_chain(opts, expiry, day)
@@ -116,7 +116,8 @@ def analyse(day, opts, exps, chains, infos, mets, hist, ts, vs, cash, long_pct, 
     chosen, reason = preference(ic, cal, ts, vs, mets[front]["pcr_oi"], flow)
     summary = [
         ("Watchlist preference", chosen), ("Reason", reason),
-        ("Entry / target / planned exit", f"{entry:%d %b} / {target:%d %b} / {exit_day:%d %b}"),
+        ("Entry / target / planned exit", f"{entry:%d %b %Y} / {target:%d %b %Y} / {exit_day:%d %b %Y}"),
+        ("Date assumptions", "Entry, exit and session counts are weekday estimates. Confirm market closures before trading. Expiries come from listed contracts."),
         ("Short / following expiry", f"{front:%d %b %Y} / {back:%d %b %Y}"),
         ("15-day NIFTY range", f"{spot-move:,.0f} to {spot+move:,.0f} (±{move:,.0f})"),
         ("Closing technicals", f"NIFTY {spot:,.2f} ({ts['chg_pct']:+.2f}%) · {ts['trend']} · RSI {ts['rsi']:.1f} · ADX {ts['adx']:.1f}"),
@@ -130,7 +131,7 @@ def analyse(day, opts, exps, chains, infos, mets, hist, ts, vs, cash, long_pct, 
             return ", ".join(f"{k:,.0f} ({v/1e5:.2f}L)" for k,v in m[key] if v > 0) or "None"
         levels.append([f"{expiry:%d %b}",f"{m['pcr_oi']:.2f}",strikes("support"),strikes("resist"),
                        strikes("fresh_put_writing"),strikes("fresh_call_writing")])
-    windows = X.window_stats(hist, X.trading_days_to(entry-dt.timedelta(days=1), exit_day, holidays))
+    windows = X.window_stats(hist, X.trading_days_to(entry-dt.timedelta(days=1), exit_day))
     panels = [("15-day decision", ["Reading", "At the close"], summary,
                "VIX band = closing NIFTY × annualised VIX / 100 × √(15/365), on either side of spot. The index can cross this band during the holding period."),
               ("15-day support, resistance and OI build-up",
@@ -155,13 +156,18 @@ def analyse(day, opts, exps, chains, infos, mets, hist, ts, vs, cash, long_pct, 
                 row.append(f"{leg['iv']:.2f}% / {leg['far_iv']:.2f}% ({leg['iv']-leg['far_iv']:+.2f} pts)")
             rows.append(row)
         headers = ["Short leg","Long leg","Short distance","Short OI (change)","Volume short / long","Past short touches"]
-        note = "Touch rates use overlapping historical windows spanning the planned holding period’s trading sessions."
+        note = "Touch rates use overlapping historical windows matched to the estimated weekday count through the planned exit."
         if name.startswith("Two"):
             headers.append("Near / far IV (gap)")
             note += " Selling two near lots and buying one far lot on each side leaves uncapped upside exposure."
         if not rows:
             note = "No complete structure qualifies under the strike, expiry and liquidity filters. " + note
         panels.append((name, headers, rows, note))
+    # Hand the exact selections and touch windows to the read-only overlay.
+    if selection is not None:
+        selection.update(entry=entry, exit=exit_day, front=front, back=back, spot=spot,
+                         move=move, ic=ic, cal=cal, chosen=chosen, windows=windows,
+                         adx=ts["adx"], trend=ts["trend"], atr=ts["atr"], pcr=mets[front]["pcr_oi"], flow=flow)
     return panels
 
 

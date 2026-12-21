@@ -199,7 +199,7 @@ def render(c):
         tk("VIX PCTILE", f"{vs['pctile']:.0f}", sp("mu", vol_read if rank == rank else "(History unavailable)")),
         tk("PCR OI", f"{m1['pcr_oi']:.2f}", sp("mu", pcr_read)),
         tk("ATM IV", f"{m1['atm_iv']:.1f}%", sp("mu", f"(Volatility priced into options near today’s NIFTY level, expressed per year. For {c['e1']:%d %b}, this implies roughly ±{m1['sd_move']:.0f} points.)")),
-        tk("1SD MOVE", f"±{m1['sd_move']:.0f}", sp("mu", f"{c['n_sess']}d")),
+        tk("1SD MOVE", f"±{m1['sd_move']:.0f}", sp("mu", f"~{c['n_sess']} sessions")),
         tk("PUT / CALL WALL", f"{m1['put_wall']:.0f} / {m1['call_wall']:.0f}", "(Large put and call positions. Watch the first level for possible buying support and the second for possible selling pressure. Either can break.)"),
         tk("MAX PAIN", f"{m1['max_pain']:.0f}", sp(cls(m1["max_pain"] - m1["spot"]), f"({m1['max_pain'] - m1['spot']:+.0f} points from spot. At this expiry level the total payout on open options would be smallest. Price can settle elsewhere.)")),
         tk("FII % LONG (share of foreign investors’ open index futures held long)", f"{pv['fut_long_pct']:.0f}" if pv else "n/a", sp("mu", "idx fut")),
@@ -255,7 +255,7 @@ def render(c):
     rich = c["rich"]
     rich_t = "" if rich != rich else (sp("up", "above historical move") if rich > 1.1 else sp("dn", "below historical move") if rich < 0.9 else sp("mu", "near historical move"))
     wk = kv([
-        (lab("Expiry / days / sessions", "Calendar days and trading sessions left"), f"{c['e1']:%d %b} / {m1['dte']} / {c['n_sess']}"),
+        (lab("Expiry / days / est. sessions", "Calendar days and estimated weekdays left"), f"{c['e1']:%d %b} / {m1['dte']} / {c['n_sess']}"),
         (lab("ATM straddle", "Call + put at the ATM strike"), f"₹{m1['straddle']:.0f}  (₹{m1['straddle'] * m1['lot']:,.0f}/lot)"),
         ("Straddle breakevens", f"{m1['atm'] - m1['straddle']:,.2f} - {m1['atm'] + m1['straddle']:,.2f}"),
         (lab("Straddle decay / day", "How many points the straddle loses per day"), f"{c['str_theta']:.1f} pts ({100 * c['str_theta'] / m1['straddle']:.0f}%)  ₹{c['str_theta'] * m1['lot']:,.0f}/lot"),

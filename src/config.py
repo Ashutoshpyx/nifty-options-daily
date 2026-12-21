@@ -46,9 +46,38 @@ FUT_TOL_WARN = 0.3          # % gap between Nifty future and option-implied forw
 FUT_TOL_HARD = 1.0          # % gap: stop
 QUALITY_F_SPREAD_HARD = 1.0 # % disagreement between put-call forwards on one expiry: stop
 MIN_TRADED_PAIRS = 3        # near-money strikes where both call and put traded
-STRICT_CALENDAR = True      # stop if the trade year is not listed in data/holiday_coverage.json
 SPOT_TOL_HARD = 1.0        # % gap between the option file's Nifty mark and the index close: stop
 SPOT_TOL_WARN = 0.3
 UNDERLYING_DISPERSION_HARD = 0.1   # % spread of the Nifty mark across contracts in one file: stop
 
 NEAR_MONEY_PCT = 1.0  # paired trades within +/-1% of spot
+
+# Volatility overlay and final-plan filters. Original closing.preference is unchanged.
+VOL = dict(
+    year=252, history_years=3, rank_min=20, parkinson_days=20,
+    similar_pct=15, min_windows=20, min_returns=7,
+    spike_pct=(20, 30), vov_days=20, z_days=60,
+    min_width=.75, max_width=1.30, keep_band=.03,
+    delta_target=.25, max_delta_span=.15, extreme_put_pts=3., extreme_pct=90,
+    gex_scan=.12, gex_steps=120, min_oi_coverage=.85,
+    sd_moves=(-2, -1, 0, 1, 2), shifts=(-3, 0, 3, 6),
+    calendar_edge=1., min_premium=0., spike_watch=.35,
+)
+
+# Account-specific EOD planning assumptions. Fees and slippage are estimates.
+PLAN = dict(normal_units=1, heavy_units=2, round_trip_per_leg_lot=50.,
+            min_credit_to_loss=.15, max_adx=25., max_vix_rise=10.,
+            wings=(50, 100, 150, 200, 250, 300, 400, 500),
+            # Matched completed holding-period windows: comparable VIX levels.
+            history_vix_tolerance=.20, history_min_windows=30, excursion_quantile=.80,
+            trend_atr_buffer=.25)
+
+
+# Stock scanner: use Wilder RSI for each timeframe. The qualifying daily RSI
+# belongs to the pullback bar; weekly/monthly values use prior complete periods.
+SCAN = dict(rsi_period=14,
+            rsi_monthly_weight=.35, rsi_weekly_weight=.40, rsi_daily_weight=.25,
+            long_daily_rsi=(40.,45.), short_daily_rsi=(55.,60.),
+            # Daily contribution declines linearly to zero 20 RSI points
+            # outside the preferred band. Higher-timeframe scores are linear.
+            daily_rsi_falloff=20.)

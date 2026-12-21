@@ -145,20 +145,17 @@ def chain_metrics(ch, info, expiry, is_monthly):
     )
 
 
-def pick_expiries(opts, trade_date, holidays=(), master_expiries=None, master_monthly=None):
-    """Near, next, third expiry plus the first monthly after the next weekly."""
-    ex = sorted(opts["XpryDt"].unique() if master_expiries is None else master_expiries)
-    ex = [pd.Timestamp(x) for x in ex if (pd.Timestamp(x) - pd.Timestamp(trade_date)).days >= 1]
-    def monthly_date(e):
-        end = e + pd.offsets.MonthEnd(0)
-        tuesday = end - pd.Timedelta(days=(end.weekday() - 1) % 7)
-        while tuesday.date() in holidays or tuesday.weekday() >= 5:
-            tuesday -= pd.Timedelta(days=1)
-        return tuesday
+def pick_expiries(opts, trade_date, master_expiries=None, master_monthly=None):
+    """Choose listed contracts, including shifted expiries, without guessing dates.
 
-    monthly = {e for e in ex if e == monthly_date(e)}
-    if master_monthly is not None:
-        monthly = set(master_monthly)
+    Live callers supply both sets from the dated contract master. Archived
+    sessions use option rows and matching monthly NIFTY futures in the snapshot.
+    A missing required chain must not silently move the selection one week out.
+    """
+    available = set(pd.to_datetime(opts["XpryDt"]))
+    listed = available if master_expiries is None else set(pd.to_datetime(list(master_expiries)))
+    ex = sorted(e for e in listed if e > pd.Timestamp(trade_date))
+    monthly = set() if master_monthly is None else set(pd.to_datetime(list(master_monthly)))
     if len(ex) < 3:
         raise ValueError("Need at least 3 future expiries in the bhavcopy")
     near, nxt, third = ex[0], ex[1], ex[2]
@@ -166,8 +163,9 @@ def pick_expiries(opts, trade_date, holidays=(), master_expiries=None, master_mo
     if far_m is None:
         raise ValueError("No confirmed far monthly expiry in the contract set")
     required = {near, nxt, third, far_m}
-    if not required.issubset(set(pd.to_datetime(opts["XpryDt"]))):
+    if not required.issubset(available):
         raise ValueError("Missing option chain for an expiry listed in the contract master")
+    validate_expiries(required, available)
     return ex, monthly, [near, nxt, third], far_m
 
 
@@ -471,16 +469,12 @@ def calendar_scenarios(near_info, far_info, k, kind, debit, lot, far_iv, moves=(
     return rows
 
 
-def validate_expiries(expiries, holidays):
-    """Every expiry we use must be a weekday and not a listed exchange holiday."""
-    hol = set(holidays)
-    def is_scheduled(expiry):
-        expiry = pd.Timestamp(expiry)
-        nominal = expiry + pd.Timedelta(days=(1 - expiry.weekday()) % 7)
-        while nominal.weekday() >= 5 or nominal.date() in hol:
-            nominal -= pd.Timedelta(days=1)
-        return nominal == expiry
-
-    bad = [e for e in expiries if not is_scheduled(e)]
-    if bad:
-        raise ValueError("expiry differs from the holiday-adjusted Tuesday: " + ", ".join(f"{pd.Timestamp(e):%d %b %Y}" for e in bad))
+def validate_expiries(expiries, listed):
+    """Expiry is an observed contract field, never a calculated day of the week."""
+    available = set(pd.to_datetime(list(listed)))
+    for value in expiries:
+        expiry = pd.Timestamp(value)
+        if pd.isna(expiry) or expiry.weekday() >= 5 or expiry != expiry.normalize():
+            raise ValueError(f"Invalid or weekend expiry {expiry}")
+        if expiry not in available:
+            raise ValueError(f"Unlisted expiry {expiry:%Y-%m-%d} in the selected contracts")

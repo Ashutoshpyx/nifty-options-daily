@@ -17,7 +17,7 @@ import requests
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def _send_email(text):
+def _send_email(text, ema_workbook=None):
     user = os.getenv("GMAIL_ADDRESS", "").strip()
     pwd = os.getenv("GMAIL_APP_PASSWORD", "").replace(" ", "").strip()
     to = os.getenv("EMAIL_TO", "").strip() or user
@@ -34,6 +34,10 @@ def _send_email(text):
         if page.exists():
             msg.add_attachment(page.read_bytes(), maintype="text", subtype="html",
                                filename="nifty_report.html")
+        if ema_workbook is not None and ema_workbook.is_file():
+            msg.add_attachment(ema_workbook.read_bytes(), maintype="application",
+                               subtype="vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                               filename=ema_workbook.name)
         with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as s:
             s.login(user, pwd)
             s.send_message(msg)

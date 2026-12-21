@@ -4,7 +4,7 @@ Options for testing without NSE:
   --hist-file FILE   local price history csv instead of Yahoo
   --part-file FILE   local participant-wise OI csv
   --cash-file FILE   local FII/DII cash json
-  --date YYYY-MM-DD  build for this trade date (default: latest available)
+  --date YYYY-MM-DD  build for this trade date (default: today in IST)
   --force            rebuild even if the report exists
 Output: docs/index.html (latest), docs/YYYY-MM-DD.html, reports/latest.md (short text brief)
 """
@@ -20,13 +20,13 @@ from filelock import FileLock
 import numpy as np
 import pandas as pd
 
-from . import closing
+from . import closing, volatility
 from . import advanced as X
 from . import analysis as A
 from . import data as D
 from . import render as R
 from .config import (ADJUST_ATR_MULT, CAPITAL, FUT_TOL_HARD, FUT_TOL_WARN, LOT_FALLBACK, MIN_TRADED_PAIRS, PROFIT_TARGET,
-                     QUALITY_F_SPREAD_HARD, RISK_PCT, SHOW_PLAN, SPOT_TOL_HARD, SPOT_TOL_WARN, STOP_MULT, STRICT_CALENDAR)
+                     QUALITY_F_SPREAD_HARD, RISK_PCT, SHOW_PLAN, SPOT_TOL_HARD, SPOT_TOL_WARN, STOP_MULT)
 
 nan = np.nan
 
@@ -47,37 +47,42 @@ def build(args):
 def build_locked(args, mode):
     archive = mode == "archive"
     saved = D.PROJECT / "data" / "verified_v1"
-    sess = None if mode in ("archive", "synthetic") else D.nse_session()
+    # No network access for replays, demos or a normal weekend skip.
+    sess = None
     warnings = []
     if archive:
         day = dt.date.fromisoformat(args.replay)
         raw = pd.read_csv(saved / "snapshots" / f"nifty_fo_{day}.csv.gz")
     elif args.bhav_file:
+        if mode != "synthetic":
+            sess = D.nse_session()
         raw = pd.read_csv(args.bhav_file)
         day = pd.to_datetime(raw["TradDt"].iloc[0]).date()
     else:
-        start = dt.date.fromisoformat(args.date) if args.date else None
-        if start:
-            day, raw = start, D.fetch_fo_bhavcopy(start, sess)
+        if args.date:
+            day = dt.date.fromisoformat(args.date)
         else:
             day = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date()
-            holidays, years = X.load_calendar()
-            if day.year not in years:
-                raise ValueError(f"Update NSE holiday coverage for {day.year}")
-            if day.weekday() >= 5 or day in holidays:
-                print(f"Market closed on {day}")
+            if day.weekday() >= 5:
+                print(f"Weekend on {day}. No scheduled report.")
                 return
-            raw = D.fetch_fo_bhavcopy(day, sess)
+        sess = D.nse_session()
+        raw = D.fetch_fo_bhavcopy(day, sess)
         if raw is None:
-            sys.exit("Could not download the NSE F&O bhavcopy (NSE may be blocking this server or the file "
-                     "is not out yet). Try later, or run from your own PC.")
+            # The 21:00 IST backup tries the same date independently. No
+            # publication output means no commit, page update or email.
+            message = f"No NSE F&O bhavcopy for {day} (HTTP 404)."
+            if args.date:
+                sys.exit(message)
+            print(message + " The file may be delayed or the market closed. No report published.")
+            return
     out_md = D.ROOT / "docs" / f"{day:%Y-%m-%d}.html"
     if args.date and dt.date.fromisoformat(args.date) != day:
         raise ValueError(f"Requested {args.date}, input file is dated {day}")
     completed = D.DATA / f"{day}.complete"
     dated_brief = D.ROOT / "reports" / f"{day}.md"
     def fingerprints():
-        return {"format": "closing-15d-terminal-v1", "source": mode, "html": hashlib.sha256(out_md.read_bytes()).hexdigest(),
+        return {"format": "closing-15d-market-ema-v2", "source": mode, "html": hashlib.sha256(out_md.read_bytes()).hexdigest(),
                 "brief": hashlib.sha256(dated_brief.read_bytes()).hexdigest()}
 
     if (mode == "exchange" and not args.force and completed.exists() and out_md.exists()
@@ -109,12 +114,6 @@ def build_locked(args, mode):
     futs = futs[futs.XpryDt > pd.Timestamp(day)]
     if opts.empty or futs.empty:
         raise ValueError("No outstanding NIFTY option or futures contracts")
-    try:
-        hol, covered = X.load_calendar()
-    except ValueError as err:
-        sys.exit(str(err))
-    if STRICT_CALENDAR and day.year not in covered:
-        sys.exit(f"Holiday list for {day.year} is not verified in data/holiday_coverage.json. Add the official NSE list for {day.year} to data/holidays.csv, then add the year to the coverage file.")
     now_ist = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30)))
     age_days = (now_ist.date() - day).days
     if age_days > 3:
@@ -136,16 +135,16 @@ def build_locked(args, mode):
     ts, vs = A.tech_summary(hist, tech), A.vix_summary(hist, pd.Timestamp(day))
 
     # ---- expiries and chains
-    master_dates = master_monthly = None
-    if mode not in ("synthetic","archive"):
+    if mode in ("synthetic", "archive"):
+        # These files do not carry a separate master. The NIFTY futures
+        # rows in the same snapshot identify the listed monthly dates.
+        master_dates = None
+        master_monthly = set(futs["XpryDt"])
+    else:
         master = D.load_master(day, sess, args.contract_file)
         master_dates, master_monthly = D.verify_master(master, opts, futs)
-    exp_all, monthly, (e1, e2, e3), far_m = A.pick_expiries(opts, day, hol, master_dates, master_monthly)
-    horizon_years = set(range(day.year, max(e3, far_m).year + 1))
-    if not horizon_years.issubset(covered):
-        if STRICT_CALENDAR:
-            raise ValueError("Unverified holiday coverage within selected expiry horizon")
-        warnings.append("Holiday coverage unverified for part of the expiry horizon.")
+    exp_all, monthly, (e1, e2, e3), far_m = A.pick_expiries(
+        opts, day, master_expiries=master_dates, master_monthly=master_monthly)
     chains, mets, infos = {}, {}, {}
     for e in [e1, e2, e3] + ([far_m] if far_m and far_m not in (e1, e2, e3) else []):
         chains[e], infos[e] = A.build_chain(opts, e, day)
@@ -154,10 +153,6 @@ def build_locked(args, mode):
     far_e = far_m or e3
     spot = m1["spot"]
     used = list(dict.fromkeys([e1, e2, e3, far_e]))
-    try:
-        A.validate_expiries(used, hol)
-    except ValueError as err:
-        sys.exit(f"Contract check failed: {err}")
     for e in used:
         if infos[e]["f_spread_pct"] > QUALITY_F_SPREAD_HARD or infos[e]["traded_pairs"] < MIN_TRADED_PAIRS:
             sys.exit(f"Chain quality check failed for {e:%d %b}: put-call forwards disagree by {infos[e]['f_spread_pct']:.2f}% "
@@ -205,11 +200,12 @@ def build_locked(args, mode):
         warnings.append("FII/DII participant OI not available today.")
     if clog.empty:
         warnings.append("FII/DII cash flow not available (history builds from the first successful run).")
-    cash_totals = {n: D.cash_window(clog, day, n, hol, hist.index) for n in (5, 20)}
+    observed = hist.index[hist.n_close.notna() & (hist.n_close > 0)]
+    cash_totals = {n: D.cash_window(clog, day, n, observed) for n in (5, 20)}
     sm_pts, sm_bias, sm_items = X.smart_money_score(pv, cash_totals[5])
 
     # ---- weekly-expiry statistics from price history
-    n_sess = X.trading_days_to(day, e1, hol)
+    n_sess = X.trading_days_to(day, e1)
     w = X.window_stats(hist, n_sess)
     sd_pct = m1["sd_move"] / spot
     touch, outside = X.band_touch(w, sd_pct) if w else (nan, nan)
@@ -302,9 +298,26 @@ def build_locked(args, mode):
         fii_fut_long_pct=round(pv["fut_long_pct"], 1) if pv else nan))
     log8 = all_metrics.loc[:ds].tail(8)
 
+    selection = {}
     closing_panels = closing.analyse(day, opts, exp_all, chains, infos, mets, hist, ts, vs,
                                     clog.loc[ds].to_dict() if ds in clog.index else {},
-                                    pv["fut_long_pct"] if pv else nan, hol, covered)
+                                    pv["fut_long_pct"] if pv else nan, selection=selection)
+    extra = volatility.daily_metrics(selection, chains, infos, mets, hist, ts)
+    # Backfill runs the same replay and quality checks, stopping before publication.
+    if archive and getattr(args, "metrics_only", False):
+        return extra
+    for key, value in extra.items():
+        all_metrics.loc[ds, key] = value
+    # Use verified as-of history for the overlay only. Leave the terminal log isolated.
+    source = saved / "history/daily_metrics.csv"
+    history = pd.read_csv(source, index_col="date") if archive and source.exists() else log
+    plan, *overlay = volatility.panels(selection, chains, infos, hist, vs, outlook,
+                                            extra, history[history.index < ds], opts)
+    closing_panels = [plan, *closing_panels, *overlay]
+    if mode in ("exchange", "archive"):
+        from .ema_report import session_panels
+        closing_panels.extend(session_panels(day, D.PROJECT, live=mode == "exchange",
+                                            refresh=getattr(args, "force", False)))
     ctx = dict(closing=closing_panels,
         cash_totals=cash_totals, day=day, ts=ts, vs=vs, m1=m1, pv=pv, part=part, fut=fut, clog=clog, warnings=warnings, changes=changes,
         e1=e1, exps=[e1, e2, e3], mets=mets, chains=chains, ch1=ch1, hist=hist, tech=tech,

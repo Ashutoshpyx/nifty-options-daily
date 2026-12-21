@@ -1,5 +1,4 @@
 """Second layer of analysis: things a working options trader looks at beyond the basics."""
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -45,27 +44,18 @@ def position_greeks(legs, lot):
 
 
 # ====================================================================== history-based stats
-def load_calendar():
-    """Returns (holiday dates, years whose list has been verified). Raises ValueError if unreadable."""
-    import json
-    base = Path(__file__).resolve().parent.parent / "data"
-    try:
-        hol = [d.date() for d in pd.to_datetime(pd.read_csv(base / "holidays.csv")["date"]).dropna()]
-        with open(base / "holiday_coverage.json") as fh:
-            years = {int(y) for y in json.load(fh)["years"]}
-    except Exception as err:
-        raise ValueError(f"holiday calendar files unreadable ({err}); fix data/holidays.csv and data/holiday_coverage.json")
-    return hol, years
+def trading_days_to(day, expiry):
+    """Estimate future sessions from weekdays in (day, expiry], without a closure feed.
 
-
-def load_holidays():
-    return load_calendar()[0]
-
-
-def trading_days_to(day, expiry, holidays=None):
-    hol = load_holidays() if holidays is None else holidays
-    return max(int(np.busday_count((pd.Timestamp(day) + pd.Timedelta(days=1)).date(),
-                                   (pd.Timestamp(expiry) + pd.Timedelta(days=1)).date(), holidays=hol)), 1)
+    Option pricing still uses actual calendar DTE. Only historical comparison
+    windows and the displayed session count use this weekday estimate.
+    """
+    start = pd.Timestamp(day).date()
+    end = pd.Timestamp(expiry).date()
+    if end <= start:
+        raise ValueError("A future date is required for a session estimate")
+    # busday_count includes its left endpoint and excludes its right endpoint.
+    return int(np.busday_count(np.datetime64(start) + 1, np.datetime64(end) + 1))
 
 
 def window_stats(hist, n, lookback=750):
