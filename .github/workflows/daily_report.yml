@@ -9,6 +9,10 @@ on:
         description: Regenerate today's report
         type: boolean
         default: false
+      pages_only:
+        description: Republish saved HTML only (no market fetch or email)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -29,7 +33,25 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -t .
+      - name: Verify existing dashboard for a layout-only deployment
+        if: inputs.pages_only
+        run: |
+          python - <<'PY'
+          from datetime import date
+          from hashlib import sha256
+          import json
+          from pathlib import Path
+
+          day = date.fromisoformat(max(Path("docs").glob("????-??-??.html")).stem)
+          record = json.loads(Path(f"data/verified_v1/{day}.complete").read_text())
+          for path, field in [("docs/index.html", "html"), (f"docs/{day}.html", "html"),
+                              ("reports/latest.md", "brief"), (f"reports/{day}.md", "brief")]:
+              if sha256(Path(path).read_bytes()).hexdigest() != record[field]:
+                  raise SystemExit(f"Saved session mismatch in {path}")
+          print(f"Republishing the verified dashboard for {day}.")
+          PY
       - name: Generate closing report
+        if: github.event_name != 'workflow_dispatch' || inputs.pages_only != true
         id: build
         run: python -m src.build_report ${{ inputs.force && '--force' || '' }}
       - name: Publish report and session data
@@ -75,14 +97,14 @@ jobs:
             reports/latest.md
             reports/ema/ema-${{ steps.build.outputs.published }}.xlsx
       - uses: actions/upload-pages-artifact@v3
-        if: vars.PUBLISH_PAGES != 'false' && steps.build.outputs.published != ''
+        if: vars.PUBLISH_PAGES != 'false' && (inputs.pages_only || steps.build.outputs.published != '')
         with:
           path: docs
     outputs:
       published: ${{ steps.build.outputs.published }}
   pages:
     needs: report
-    if: vars.PUBLISH_PAGES != 'false' && needs.report.outputs.published != ''
+    if: needs.report.result == 'success' && vars.PUBLISH_PAGES != 'false' && (inputs.pages_only || needs.report.outputs.published != '')
     runs-on: ubuntu-latest
     permissions:
       pages: write
