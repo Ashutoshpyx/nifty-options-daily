@@ -1,55 +1,10 @@
-"""Turns the computed numbers into one dense, dark, terminal-style HTML page (no external files)."""
+"""Market details and charts for the standalone NIFTY dashboard."""
 import html
 
 import numpy as np
 
-CSS = """
-:root{--bg:#050505;--pn:#0d0d0d;--bd:#262626;--tx:#d8d8d8;--mu:#7d828a;--am:#ffb000;--up:#00d26a;--dn:#ff4d4d;--cy:#4db8ff;--mg:#ff9f43}
-*{box-sizing:border-box}
-html{background:var(--bg)}
-body{margin:0;padding:8px;color:var(--tx);font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
- padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
-.top{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--am);padding:2px 2px 6px;margin-bottom:6px}
-.top h1{font-size:14px;margin:0;color:var(--am);letter-spacing:.08em}
-.top span{color:var(--mu)}
-.tick{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--bd);background:var(--pn);margin-bottom:8px}
-.tick div{padding:5px 10px;border-right:1px solid var(--bd);min-width:92px}
-.meaning{white-space:normal;color:var(--mu);font-weight:normal}.tick div{max-width:245px}.kv td:first-child,th{white-space:normal}.tick small{display:block;color:var(--mu);font-size:9px;letter-spacing:.06em}
-.tick b{font-size:15px;font-weight:600}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:8px;align-items:start}
-.wide{grid-column:1/-1}
-.pn{background:var(--pn);border:1px solid var(--bd);min-width:0}
-.pn>h2{margin:0;padding:3px 8px;background:#161616;border-bottom:1px solid var(--bd);color:var(--am);font-size:11px;letter-spacing:.1em;font-weight:600}
-.pn>.b{padding:6px 8px;overflow-x:auto}
-table{border-collapse:collapse;width:100%;white-space:nowrap}
-th{color:var(--mu);font-weight:400;text-align:right;padding:2px 6px;border-bottom:1px solid var(--bd);font-size:10px;letter-spacing:.04em}
-td{padding:2px 6px;text-align:right;border-bottom:1px solid #151515}
-th:first-child,td:first-child{text-align:left}
-td.l,th.l{text-align:left}
-.up{color:var(--up)}.dn{color:var(--dn)}.mu{color:var(--mu)}.am{color:var(--am)}.cy{color:var(--cy)}.mg{color:var(--mg)}
-.big{font-size:22px;font-weight:700}
-.score{display:flex;gap:6px}
-.score div{flex:1;border:1px solid var(--bd);padding:6px 8px;text-align:center}
-.score small{display:block;color:var(--mu);font-size:9px;letter-spacing:.08em}
-.score i{font-style:normal;font-size:10px;letter-spacing:.06em}
-tr.hl td{background:#1b1600;color:var(--am)}
-tr.atm td{background:#13202b}
-tr.spot td{background:#2a2200;color:var(--am);font-weight:700}
-td.bar{position:relative;min-width:84px}
-td.bar i{position:absolute;top:1px;bottom:1px;opacity:.38}
-td.bar b{position:relative;font-weight:400}
-td.cb i{right:0;background:var(--dn)}td.pb i{left:0;background:var(--up)}
-td.cb{text-align:right}td.pb{text-align:left}
-td.wall b{font-weight:700;color:#fff}
-.kv td:first-child{color:var(--mu)}
-.kv td:last-child{color:var(--tx)}
-ul{margin:0;padding:0;list-style:none}li{padding:1px 0}
-.ch{width:100%;max-width:760px;height:auto;display:block;margin:0 auto}.ch text{fill:var(--mu);font-size:9px;font-family:inherit}
-.note{color:var(--mu);font-size:10px;padding-top:4px}
-.warn{border:1px solid var(--am);color:var(--am);padding:4px 8px;margin-bottom:8px}
-.lad td{padding:1px 6px}.lad td:nth-child(2),.lad th:nth-child(2){text-align:left;white-space:normal}
-@media(max-width:600px){.tick div{min-width:78px;padding:4px 7px}.big{font-size:19px}}
-"""
+from . import dashboard
+from .dashboard import table
 
 
 def E(x): return html.escape(str(x))
@@ -71,16 +26,7 @@ def chip(state, kind="check"):
 
 
 def panel(title, body, wide=False):
-    return f'<section class="pn{" wide" if wide else ""}"><h2>{title}</h2><div class="b">{body}</div></section>'
-
-
-def table(header, rows, cls_="", hl=None, rowcls=None):
-    h = "".join(f"<th>{c}</th>" for c in header)
-    out = []
-    for i, r in enumerate(rows):
-        c_ = rowcls[i] if rowcls and rowcls[i] else ("hl" if hl is not None and i == hl else "")
-        out.append(f'<tr class="{c_}">' + "".join(f"<td>{c}</td>" for c in r) + "</tr>")
-    return f'<table class="{cls_}"><tr>{h}</tr>{"".join(out)}</table>'
+    return dashboard.fold(title, body, extra="wide" if wide else "")
 
 
 def kv(rows):
@@ -88,8 +34,8 @@ def kv(rows):
 
 
 # ---------------------------------------------------------------- svg
-def svg_lines(series, w=560, h=170, hlines=(), xlabels=("", ""), yfmt="{:,.0f}"):
-    L, R, T, B = 46, 8, 14, 16
+def svg_lines(series, w=460, h=180, hlines=(), xlabels=("", ""), yfmt="{:,.0f}"):
+    L, R, T, B = 52, 12, 20, 20
     xs = np.concatenate([np.asarray(s["x"], float) for s in series])
     ys = np.concatenate([np.asarray(s["y"], float) for s in series] + [np.array([v for v, *_ in hlines], float)])
     ys = ys[~np.isnan(ys)]
@@ -111,13 +57,13 @@ def svg_lines(series, w=560, h=170, hlines=(), xlabels=("", ""), yfmt="{:,.0f}")
     for s in series:
         pts = " ".join(f"{X(a):.1f},{Y(b):.1f}" for a, b in zip(s["x"], s["y"]) if b == b)
         o.append(f'<polyline fill="none" stroke="{s["c"]}" stroke-width="{s.get("sw", 1.3)}" points="{pts}"/>')
-        o.append(f'<text x="{lx}" y="9" style="fill:{s["c"]}">{E(s["n"])}</text>')
-        lx += 9 * (len(s["n"]) + 2)
+        o.append(f'<text x="{lx}" y="12" style="fill:{s["c"]}">{E(s["n"])}</text>')
+        lx += 10 * (len(s["n"]) + 2)
     o.append(f'<text x="{L}" y="{h - 3}">{E(xlabels[0])}</text><text x="{w - R}" y="{h - 3}" text-anchor="end">{E(xlabels[1])}</text></svg>')
     return "".join(o)
 
 
-def svg_oi(ch, m, w=640, h=230):
+def svg_oi(ch, m, w=510, h=230):
     s = ch[(ch.index > m["spot"] * 0.94) & (ch.index < m["spot"] * 1.06)]
     L, R = 40, 6
     n = len(s)
@@ -147,7 +93,7 @@ def svg_oi(ch, m, w=640, h=230):
     return "".join(o)
 
 
-def svg_hist(end, sd_pct, be_lo, be_hi, spot, w=560, h=150):
+def svg_hist(end, sd_pct, be_lo, be_hi, spot, w=430, h=150):
     cnt, edges = np.histogram(end * 100, bins=44)
     L, R, T, B = 6, 6, 14, 16
     X = lambda x: L + (x - edges[0]) / (edges[-1] - edges[0]) * (w - L - R)
@@ -160,7 +106,7 @@ def svg_hist(end, sd_pct, be_lo, be_hi, spot, w=560, h=150):
         o.append(f'<rect x="{X(edges[i]):.1f}" y="{Yh(c_):.1f}" width="{(w - L - R) / len(cnt) - 1:.1f}" height="{h - B - Yh(c_):.1f}" fill="#5d6570"/>')
     for v in (sd_pct * 100, -sd_pct * 100):
         o.append(f'<line x1="{X(v):.1f}" x2="{X(v):.1f}" y1="{T}" y2="{h - B}" stroke="#4db8ff" stroke-dasharray="3 3"/>')
-    o.append(f'<text x="{L}" y="10" style="fill:#4db8ff">blue = options 1 SD ({sd_pct * 100:.2f}%)</text>'
+    o.append(f'<text x="{L}" y="11" style="fill:#4db8ff">blue = options 1 SD ({sd_pct * 100:.2f}%)</text>'
              f'<text x="{L}" y="{h - 3}">{edges[0]:.1f}%</text><text x="{w - R}" y="{h - 3}" text-anchor="end">{edges[-1]:.1f}%</text></svg>')
     return "".join(o)
 
@@ -182,47 +128,17 @@ def render(c):
     day = c["day"]
     P = []
 
-    # ---------- ticker
-    def tk(label, val, sub=""):
-        return f"<div><small>{label}</small><b>{val}</b>{(' ' + sub) if sub else ''}</div>"
-    rank = vs["pctile"]
-    vol_label = "high" if rank >= 75 else "low" if rank <= 25 else "middle range"
-    vol_read = (f"({vol_label} for the past year. About {rank:.0f}% of readings were at or below today’s level. "
-                "Higher VIX means options price in wider swings in either direction.)")
-    ratio = m1["pcr_oi"]
-    bias = "one mildly bullish vote" if ratio > 1.2 else "one mildly bearish vote" if ratio < 0.7 else "neutral vote"
-    pcr_read = (f"({100 * ratio:.0f} open puts per 100 open calls. The model gives this {bias}. "
-                "Open positions can include hedges.)") if ratio == ratio else "(Reading unavailable)"
-    tick = "".join([
-        tk("NIFTY 50", f"{ts['close']:,.1f}", sp(cls(ts["chg"]), f"{ts['chg_pct']:+.2f}%")),
-        tk("INDIA VIX", f"{vs['vix']:.2f}", sp(cls(-vs["chg"]), f"{vs['chg_pct']:+.1f}%")),
-        tk("VIX PCTILE", f"{vs['pctile']:.0f}", sp("mu", vol_read if rank == rank else "(History unavailable)")),
-        tk("PCR OI", f"{m1['pcr_oi']:.2f}", sp("mu", pcr_read)),
-        tk("ATM IV", f"{m1['atm_iv']:.1f}%", sp("mu", f"(Volatility priced into options near today’s NIFTY level, expressed per year. For {c['e1']:%d %b}, this implies roughly ±{m1['sd_move']:.0f} points.)")),
-        tk("1SD MOVE", f"±{m1['sd_move']:.0f}", sp("mu", f"~{c['n_sess']} sessions")),
-        tk("PUT / CALL WALL", f"{m1['put_wall']:.0f} / {m1['call_wall']:.0f}", "(Large put and call positions. Watch the first level for possible buying support and the second for possible selling pressure. Either can break.)"),
-        tk("MAX PAIN", f"{m1['max_pain']:.0f}", sp(cls(m1["max_pain"] - m1["spot"]), f"({m1['max_pain'] - m1['spot']:+.0f} points from spot. At this expiry level the total payout on open options would be smallest. Price can settle elsewhere.)")),
-        tk("FII % LONG (share of foreign investors’ open index futures held long)", f"{pv['fut_long_pct']:.0f}" if pv else "n/a", sp("mu", "idx fut")),
-        tk("OUTLOOK", sp("up" if c["total"] >= 2 else "dn" if c["total"] <= -2 else "am", c["outlook"].upper()), sp("mu", f"{c['total']:+d}")),
-    ])
-
+    # Keep the watchlist and all closing readings in the Plan and Risk views.
+    # The supplementary panels below use a different, nearer expiry.
     note = lambda msg: '<p class="note">' + msg + '</p>'
-    P.extend(closing_panels(c["closing"]))
     # ---------- scores
-    def sbox(name, s, n, verdict):
-        col = "up" if verdict == "FAVOURABLE" else "am" if verdict == "SELECTIVE" else "dn"
-        return f'<div><small>{name}</small><span class="big {col}">{s}/{n}</span><br><i class="{col}">{verdict}</i></div>'
-    dirv = c["outlook"].upper()
-    dcol = "up" if c["total"] >= 2 else "dn" if c["total"] <= -2 else "am"
-    scores = ('<div class="score">' + sbox("IRON CONDOR", c["ic"][0], c["ic"][1], c["ic"][2]) + sbox("2:1 RATIO CALENDAR", c["cal"][0], c["cal"][1], c["cal"][2])
-              + f'<div><small>DIRECTION</small><span class="big {dcol}">{c["total"]:+d}</span><br><i class="{dcol}">{dirv}</i></div></div>')
     chg = "<ul>" + "".join(f"<li>{E(x)}</li>" for x in c["changes"]) + "</ul>"
-    P.append(panel(f"NEAR-EXPIRY SIGNAL BOARD · {c['e1']:%d %b}", scores + '<div class="note">CHANGED SINCE LAST REPORT</div>' + chg))
+    P.append(panel("Changes since the last report", chg))
 
     def checks(items):
-        return table(["Check", "Value", "Rule", ""], [[i["label"], E(i["value"]), sp("mu", E(i["rule"])), chip(i["state"])] for i in items])
-    P.append(panel(f"NEAR-EXPIRY IRON CONDOR CHECKS {c['ic'][0]}/{c['ic'][1]}", checks(c["ic"][3])))
-    P.append(panel(f"NEAR-EXPIRY 2:1 CALENDAR CHECKS {c['cal'][0]}/{c['cal'][1]}", checks(c["cal"][3])))
+        return table(["Check", "Value", "Rule", "Result"], [[i["label"], E(i["value"]), sp("mu", E(i["rule"])), chip(i["state"])] for i in items])
+    P.append(panel(f"Condor checks {c['ic'][0]}/{c['ic'][1]} · {c['ic'][2].title()}", checks(c["ic"][3])))
+    P.append(panel(f"2:1 calendar checks {c['cal'][0]}/{c['cal'][1]} · {c['cal'][2].title()}", checks(c["cal"][3])))
     rows = [[i["label"], E(i["value"]), chip(i["state"], "bias")] for i in c["bias_items"]] + \
            [[sp("am", i["label"]), E(i["value"]), chip(i["state"], "bias")] for i in c["sm_items"]]
     votes = table(["Input", "Reading", "Direction"], rows)
@@ -230,13 +146,9 @@ def render(c):
 
     # ---------- ladder
     spot = m1["spot"]
-    level_notes = {'Pivot R2': 'second upper reference where a rally may meet sellers', 'Pivot R1': 'first upper reference where a rally may meet sellers', 'Pivot PP': 'central reference from the last session’s high, low and close', 'Pivot S1': 'first lower reference where buyers may appear', 'Pivot S2': 'second lower reference where buyers may appear', 'Gamma-OI strike': 'many open options weighted by how quickly their price sensitivity changes here. Watch for a reaction in either direction', 'Max pain': 'expiry level with the smallest combined payout on open options', '90% history up': 'about 9 in 10 past windows had a smaller or equal peak rise. The remaining windows rose farther', '90% history down': 'about 9 in 10 past windows had a smaller or equal fall at their lowest point', '1 SD up (options)': 'upper estimate of the move priced to expiry', '1 SD down (options)': 'lower estimate of the move priced to expiry', 'SPOT': 'current index level', 'Call OI wall': 'large open call position, possible resistance', 'Put OI wall': 'large open put position, possible support', 'EMA': 'average close giving more weight to recent sessions', 'Screen candidate short': 'example strike being considered for sale'}
     groups = {}
     for v_, name_, kind_ in c["ladder"]:
         if abs(v_ - spot) <= spot * 0.03:
-            meaning = next((v for prefix, v in level_notes.items() if name_.startswith(prefix)), "")
-            if meaning:
-                name_ += f" ({meaning})"
             groups.setdefault(round(v_), []).append((name_, kind_))
     prio = ["res", "sup", "trade", "mp", "pin", "band", "hist", "tech"]
     lv = [(k_, " · ".join(dict.fromkeys(n_ for n_, _ in it_)), min((kk for _, kk in it_), key=prio.index)) for k_, it_ in groups.items()]
@@ -249,7 +161,8 @@ def render(c):
         star = sp("am", "★") if near else ""
         rows.append([f"{v:,.0f}", sp(kc.get(kind, ""), E(name)), f"{v - spot:+.0f}", f"{100 * (v / spot - 1):+.2f}%", star])
         rc.append("spot" if kind == "spot" else "")
-    P.append(panel("Prices to watch above and below NIFTY", note(f"Start at SPOT ({spot:,.0f}). A positive distance is above today’s close. An OI wall is a strike with many open positions. A pivot is calculated from the previous session’s prices. ★ groups readings within 40 points. It adds no extra vote or guarantee of support.") + table(["Level", "What", "Pts", "%", ""], rows, "lad", rowcls=rc)))
+    P.append(panel("Levels around spot", note("Distances are relative to the close. A star groups levels within 40 points.")
+                   + table(["Level", "Reference", "Pts", "%", "Group"], rows, "lad", rowcls=rc)))
 
     # ---------- weekly expiry
     rich = c["rich"]
@@ -271,7 +184,7 @@ def render(c):
     wk += table(["Expiry", "DTE (days to expiry)", "IV", "Straddle", "1SD", "PCR", "Max pain", "Skew"],
                 [[f"{e:%d%b}{'*' if mets_m['monthly'] else ''}", mets_m["dte"], n1(mets_m["atm_iv"]), f"{mets_m['straddle']:.0f}", f"±{mets_m['sd_move']:.0f}",
                   n2(mets_m["pcr_oi"]), f"{mets_m['max_pain']:.0f}", n1(mets_m["skew"])] for e, mets_m in ((e, c["mets"][e]) for e in c["exps"])])
-    P.append(panel(f"WEEKLY EXPIRY {c['e1']:%d %b}", note(f"The {m1['atm']:,.0f} straddle buys both a call and a put. At expiry the buyer needs a move beyond a breakeven to cover the premium and then costs. Decay estimates one calendar day with forward and IV fixed. The 1 SD band estimates the scale of a move. A touch includes intraday highs and lows, while closed outside uses only the final close.") + wk))
+    P.append(panel("Straddle and expiry comparison", wk + note("The star marks a monthly expiry. Daily decay assumes unchanged forward and IV.")))
 
     # ---------- vol
     vc = c["vcond"]
@@ -289,7 +202,7 @@ def render(c):
     if vc:
         vol += (f'<div class="note">{vc["n"]} past days with similar VIX: higher after {vc["horizon"]}d {vc["up_share"]:.0f}% of the time, '
                 f'avg {vc["mean_chg"]:+.1f}%; Nifty avg move {vc["avg_abs_nifty"]:.1f}%</div>')
-    P.append(panel("How large a move is priced in?", note(f"India VIX measures the annualised volatility implied for the next 30 calendar days. At {vs['vix']:.2f} it exceeds or equals about {vs['pctile']:.0f}% of readings in the past year. Weekly IV ({m1['atm_iv']:.1f}%) covers a different expiry. Rising volatility makes a fixed distance to a sold strike less protective.") + vol))
+    P.append(panel("VIX and implied moves", vol))
 
     # ---------- tech
     pv_l = ts["pivots"]
@@ -305,23 +218,21 @@ def render(c):
     ])
     tech += table(["S3", "S2", "S1", "PIVOT", "R1", "R2", "R3"],
                   [[f"{pv_l[k]:,.0f}" for k in ("S3", "S2", "S1", "P", "R1", "R2", "R3")]])
-    P.append(panel("Market direction | trend, momentum and positioning", note(
-        f"{E(c['outlook'])}. Price and open-interest rules scored {c['b_pts']:+d}. "
-        f"Institutional positioning and cash-flow rules scored {c['sm_pts']:+d}. "
-        "EMA is an average that favours recent prices. ADX measures trend strength, RSI measures recent momentum, "
-        "and ATR is the typical daily range in points. Several votes use the same prices and can move together.") + tech + votes, True))
+    P.append(panel("Trend and positioning", tech + votes + note(
+        f"Direction {c['total']:+d}. Price and OI {c['b_pts']:+d}. Institutional flows {c['sm_pts']:+d}. "
+        "Some inputs depend on the same prices."), True))
 
     # ---------- charts
-    P.append(panel(f"OPEN INTEREST PROFILE {c['e1']:%d %b}  (top: OI, bottom: change today)", svg_oi(c["ch1"], m1), True))
+    P.append(panel("Open interest and daily change", svg_oi(c["ch1"], m1), True))
     h = c["hist"].iloc[-120:]
     t = c["tech"].iloc[-120:]
     xo = lambda idx: [d.toordinal() for d in idx]
-    P.append(panel("NIFTY 120D  close / EMA20 / EMA50 / EMA200", svg_lines(
+    P.append(panel("NIFTY and EMAs · 120 sessions", svg_lines(
         [dict(n="CLOSE", x=xo(h.index), y=h.n_close.values, c="#e8e8e8", sw=1.5), dict(n="EMA20", x=xo(t.index), y=t.ema20.values, c="#4db8ff"),
          dict(n="EMA50", x=xo(t.index), y=t.ema50.values, c="#ffb000"), dict(n="EMA200", x=xo(t.index), y=t.ema200.values, c="#ff4d4d")],
         xlabels=(f"{h.index[0]:%d %b}", f"{h.index[-1]:%d %b}"))))
     v = c["hist"]["vix"].dropna().iloc[-252:]
-    P.append(panel("INDIA VIX 1Y", svg_lines(
+    P.append(panel("India VIX · 1 year", svg_lines(
         [dict(n="VIX", x=xo(v.index), y=v.values, c="#c58cff", sw=1.5)],
         hlines=[(v.quantile(.2), "20p", "#555"), (v.quantile(.5), "50p", "#777"), (v.quantile(.8), "80p", "#555")],
         xlabels=(f"{v.index[0]:%d %b %y}", f"{v.index[-1]:%d %b}"), yfmt="{:.1f}")))
@@ -330,29 +241,26 @@ def render(c):
         s = c["chains"][e]
         s = s[(s.index > spot * 0.96) & (s.index < spot * 1.04)]
         ivs.append(dict(n=f"{e:%d%b}", x=s.index.values, y=s.iv.values * 100, c=col))
-    P.append(panel("IV SMILE % (how much movement options price at different strikes)  (by expiry)", svg_lines(ivs, hlines=[(vs["vix"], "VIX", "#555")], xlabels=("lower strikes", "higher strikes"), yfmt="{:.1f}")))
+    P.append(panel("IV smile by expiry", svg_lines(ivs, hlines=[(vs["vix"], "VIX", "#555")], xlabels=("lower strikes", "higher strikes"), yfmt="{:.1f}")))
     if c["w"]:
-        P.append(panel(f"How NIFTY closed over {c['w']['n']} trading session(s)",
+        P.append(panel(f"Returns over {c['w']['n']} session(s)",
                        note("Each bar counts past closing moves of that size. Blue lines mark the near-expiry implied move.") +
                        svg_hist(c["w"]["end"], c["sd_pct"], None, None, spot)))
 
     # ---------- option chain
     ch, m = c["ch1"], m1
     sub = ch[(ch.index >= m["atm"] - 9 * 50) & (ch.index <= m["atm"] + 9 * 50)]
-    mx = max(sub.ce_oi.max(), sub.pe_oi.max()) or 1
-    cw, pw = {k for k, _ in m["resist"][:1]}, {k for k, _ in m["support"][:1]}
-    body = ['<table><tr><th>CALL OI (open units in lakhs)</th><th>chg (change in open units, lakhs)</th><th>IV (priced volatility, %)</th><th>EOD price</th><th>STRIKE</th><th>EOD price</th><th>IV (priced volatility, %)</th><th>chg (change in open units, lakhs)</th><th>PUT OI (open units in lakhs)</th></tr>']
+    # Mobile pairs each call reading with the corresponding put at one strike.
+    records, row_styles = [], []
     for k, r in sub.iterrows():
-        dcls = lambda d: "cy" if d > 0 else "mg" if d < 0 else "mu"
-        tag = ' class="atm"' if k == m["atm"] else ""
-        body.append(
-            f'<tr{tag}><td class="bar cb{" wall" if k in cw else ""}"><i style="width:{100 * r.ce_oi / mx:.0f}%"></i><b>{lk(r.ce_oi)}</b></td>'
-            f'<td class="{dcls(r.ce_doi)}">{r.ce_doi / 1e5:+.1f}</td><td>{n1(r.ce_iv * 100)}</td><td>{r.ce_px:.1f}</td>'
-            f'<td class="am" style="text-align:center"><b>{k:.0f}</b></td>'
-            f'<td>{r.pe_px:.1f}</td><td>{n1(r.pe_iv * 100)}</td><td class="{dcls(r.pe_doi)}">{r.pe_doi / 1e5:+.1f}</td>'
-            f'<td class="bar pb{" wall" if k in pw else ""}"><i style="width:{100 * r.pe_oi / mx:.0f}%"></i><b>{lk(r.pe_oi)}</b></td></tr>')
-    body.append("</table>")
-    P.append(panel(f"OPTION CHAIN {c['e1']:%d %b}  (ATM highlighted; white = highest OI wall)", "".join(body), True))
+        records.append([f"{k:,.0f}", lk(r.ce_oi), lk(r.pe_oi),
+                        f"{r.ce_doi / 1e5:+.1f}", f"{r.pe_doi / 1e5:+.1f}",
+                        n1(r.ce_iv * 100), n1(r.pe_iv * 100),
+                        n1(r.ce_px), n1(r.pe_px)])
+        row_styles.append("atm" if k == m["atm"] else "")
+    body = table(["Strike", "Call OI", "Put OI", "Call change", "Put change",
+                  "Call IV %", "Put IV %", "Call close", "Put close"], records, "chain", rowcls=row_styles)
+    P.append(panel(f"Option chain {c['e1']:%d %b}", note("OI and its change in lakh units. ATM is highlighted.") + body, True))
 
     # ---------- OI flow
     pf = c["pf"]
@@ -364,7 +272,7 @@ def render(c):
                 ("Put OI added (new open positions)", ll(m["fresh_put_writing"])), ("Call OI added (new open positions)", ll(m["fresh_call_writing"])),
                 ("Put unwinding", ll(m["put_unwinding"])), ("Call unwinding", ll(m["call_unwinding"])),
                 ("Net OI chg puts below / calls above", f"{m['net_put_doi'] / 1e5:+.1f}L / {m['net_call_doi'] / 1e5:+.1f}L")])
-    P.append(panel("PCR | How many puts are open for every 100 calls?", note(f"For {c['e1']:%d %b}, put OI divided by call OI is {m['pcr_oi']:.2f}. That means about {100*m['pcr_oi']:.0f} open put units per 100 call units. Every contract has a buyer and seller. Protective put buying and put selling can both increase this ratio. Inspect the strikes, changes and price trend before interpreting it.") + flow))
+    P.append(panel("Put/call ratios and OI walls", flow))
     act = ""
     if c["bu_rows"]:
         act = table(["Strike", "OI chg", "Price", "Activity", "View"],
@@ -375,11 +283,12 @@ def render(c):
     if b3:
         act += f'<div class="note">BUILD-UP SINCE {c["old_date"]}</div>' + kv([
             ("Calls added", ll(b3["calls_added"])), ("Puts added", ll(b3["puts_added"])), ("Calls cut", ll(b3["calls_cut"])), ("Puts cut", ll(b3["puts_cut"]))])
-    P.append(panel("What changed at each strike?", note("Buying / long build-up (price and OI rose). Writing / short build-up (price fell as OI rose). Short covering (price rose as OI fell, consistent with some sellers buying back). Long unwinding (price and OI fell, consistent with some buyers closing). These labels infer activity from two changes. The file does not identify who initiated each trade.") + act or '<span class="mu">n/a</span>'))
+    P.append(panel("Changes by strike", (act or "Unavailable") + note(
+        "Activity is inferred from the change in price and open interest. The initiator is unknown.")))
 
     # ---------- FII
     fut = c["fut"]
-    fb = note("Short covering (price rose while open positions fell, consistent with shorts buying back). Long build-up (price and open positions rose, consistent with new buying). Short build-up (price fell while positions rose). Long unwinding (price and positions fell). FII index futures cover multiple indices.")
+    fb = note("FII index futures include multiple indices.")
     if fut:
         fb += kv([(f"Nifty futures {fut['expiry']:%d %b}", f"{fut['close']:,.1f} ({sp(cls(fut['chg_pct']), f'{fut['chg_pct']:+.2f}%')})  OI {fut['doi_pct']:+.1f}%  {sp('am', fut['label'].upper())}"),
                   ("Premium", f"{fut['basis']:+.0f} pts  ({fut['basis_ann']:.1f}% a year)")])
@@ -392,7 +301,7 @@ def render(c):
                 rows.append([who, n0(p["fut_long"]), n0(p["fut_short"]), sp(cls(p["fut_net"]), f"{p['fut_net']:+,.0f}"), f"{p['fut_long_pct']:.0f}%",
                              sp(cls(d), f"{d:+,.0f}") if d == d and d is not None else "-",
                              f"{n0(p['call_long'])}/{n0(p['call_short'])}", f"{n0(p['put_long'])}/{n0(p['put_short'])}"])
-        fb += table(["Who", "Fut long (positions that gain on a rise)", "Fut short (positions that gain on a fall)", "Net", "%L", "Net chg", "Calls L/S", "Puts L/S"], rows, hl=0)
+        fb += table(["Who", "Futures long", "Futures short", "Net", "%L", "Net chg", "Calls L/S", "Puts L/S"], rows, hl=0)
     cl = c["clog"]
     if len(cl):
         last = cl.tail(6).iloc[::-1]
@@ -400,22 +309,16 @@ def render(c):
                     sp(cls(r.dii_net), f"{r.dii_net:+,.0f}") if "dii_net" in r.index and r.dii_net == r.dii_net else "-"] for i, r in last.iterrows()])
         totals = [f"{n}d {v:+,.0f}" if v is not None else f"{n}d unavailable" for n, v in c["cash_totals"].items()]
         fb += '<div class="note">FII net ' + " / ".join(totals) + '</div>' 
-    P.append(panel("FUTURES, FII / DII (foreign and domestic institutional investors)", fb or '<span class="mu">n/a</span>'))
+    P.append(panel("Futures and FII / DII flows", fb or '<span class="mu">n/a</span>'))
 
     # ---------- history + events
     lg = c["log8"]
-    P.append(panel("LAST REPORTS", table(
+    P.append(panel("Recent reports", table(
         ["Date", "Nifty", "VIX", "PCR", "Put/Call wall", "Max pain", "IC", "CAL", "DIR", "FII %L"],
         [[i, n0(r.spot), f"{r.vix:.1f}", n2(r.pcr_oi), f"{n0(r.put_wall)}/{n0(r.call_wall)}", n0(r.max_pain), f"{r.ic_score:.0f}", f"{r.cal_score:.0f}",
           sp(cls(r.bias_score + (r.smart_score if r.smart_score == r.smart_score else 0)), f"{r.bias_score + (r.smart_score if r.smart_score == r.smart_score else 0):+.0f}"),
           n0(r.fii_fut_long_pct) if "fii_fut_long_pct" in r.index else "-"] for i, r in lg.iloc[::-1].iterrows()]), True))
     if c["events"]:
-        P.append(panel("EVENTS", "<ul>" + "".join(f"<li>{E(x)}</li>" for x in c["events"]) + "</ul>"))
+        P.append(panel("Upcoming events", "<ul>" + "".join(f"<li>{E(x)}</li>" for x in c["events"]) + "</ul>"))
 
-    stale = sp("dn", f"STALE {c['age_days']}d") if c["age_days"] >= 2 else ""
-    warn = f'<div class="warn">{E(" ".join(c["warnings"]))}</div>' if c["warnings"] else ""
-    return (f'<!doctype html><html lang="en"><head><meta charset="utf-8">'
-            f'<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
-            f'<title>NIFTY OPTIONS {day:%d %b %Y}</title><style>{CSS}</style></head><body>'
-            f'<div class="top"><h1>NIFTY OPTIONS TERMINAL</h1><span>AS OF {day:%a %d %b %Y} {stale}  built {c["generated"]}  RESEARCH ONLY  EOD settlement prices, not executable quotes</span></div>'
-            f'{warn}<div class="tick">{tick}</div><div class="grid">{"".join(P)}</div></body></html>')
+    return dashboard.render(c, P)
