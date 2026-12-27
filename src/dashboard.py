@@ -304,7 +304,11 @@ def stocks_view(screens):
         return note("Stock scanning is unavailable in this report.")
     text = scan[3]
     match = re.match(r".*?Scanned (\d+) of (\d+) symbols in the supplied watchlist\. (.*)", text)
-    body = f'<h2 class="group">{esc(SCAN)}</h2>'
+    weekly = re.search(r"Weekly signals through (\d{2} \w{3} \d{4})\.", text)
+    title = "Weekly EMA + HalfTrend" if weekly else SCAN
+    body = f'<h2 class="group">{esc(title)}</h2>'
+    if weekly:
+        body += note(f"Confirmed through {weekly[1]} · Refreshed daily")
     if match:
         body += (f'<p class="coverage">{match[1]} of {match[2]} stocks scanned</p>'
                  + fold("How to read the scan", note(match[3])))

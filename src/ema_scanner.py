@@ -1,4 +1,4 @@
-"""Daily EMA Band and HalfTrend signals from the supplied stock scanner."""
+"""Weekly EMA Band and HalfTrend signals, evaluated after each daily close."""
 import numpy as np
 import pandas as pd
 import yfinance as yf
@@ -9,11 +9,11 @@ from .config import SCAN
 # SETTINGS (change here, nothing else needed)
 # --------------------------------------------
 EMA_FAST, EMA_MED, EMA_SLOW = 100, 200, 400
-MIN_BARS = 400            # need this much history for a reliable 400 EMA
+MIN_BARS = 400            # minimum completed weekly candles for EMA 400
 RECENT_BARS = 800         # HalfTrend only needs recent bars
 
-ZONE_LOOKBACK = 5         # price was in the EMA band within last 5 days
-TRIGGER_LOOKBACK = 5      # HalfTrend flipped within last 5 days
+ZONE_LOOKBACK = 5         # price was in the EMA band within last 5 weeks
+TRIGGER_LOOKBACK = 5      # HalfTrend flipped within last 5 weeks
 
 EXTENDED_PCT = 10.0       # "stretched" = close more than 10% above 100 EMA
 OVERSOLD_PCT = 10.0       # "oversold"  = close more than 10% below 400 EMA
@@ -285,14 +285,36 @@ def rsi_score(monthly, weekly, daily, side):
             + SCAN["rsi_daily_weight"]*daily_points)
 
 
-def apply_strategy_group(df_symbol):
-    df = df_symbol.copy().sort_values("date").reset_index(drop=True)
+def weekly_bars(df_symbol):
+    """One Monday-Sunday OHLC bar per observed trading week, dated by its last session.
 
-    # ---- Multi-timeframe RSI ----
+    Keep daily RSI on the actual last day of each candle. Higher timeframes
+    use the preceding completed week/month as in the original ranking.
+    Compute these on daily data so monthly cutoffs inside a week are correct.
+    """
+    d = df_symbol.sort_values("date").drop_duplicates("date").reset_index(drop=True).copy()
+    d["date"] = pd.to_datetime(d["date"])
     period = SCAN["rsi_period"]
-    df["rsi_daily"] = wilder_rsi(df["close"], period)
-    df["rsi_weekly"] = prior_period_rsi(df["date"], df["close"], "W-FRI", period)
-    df["rsi_monthly"] = prior_period_rsi(df["date"], df["close"], "M", period)
+    d["rsi_daily"] = wilder_rsi(d["close"], period)
+    d["rsi_weekly"] = prior_period_rsi(d["date"], d["close"], "W-SUN", period)
+    d["rsi_monthly"] = prior_period_rsi(d["date"], d["close"], "M", period)
+    group = d.groupby(d.date.dt.to_period("W-SUN"), sort=True)
+    # tail(1) preserves unavailable RSI on the actual last session.
+    w = group.tail(1).copy()
+    w["open"] = group["open"].first().to_numpy()
+    w["high"] = group["high"].max().to_numpy()
+    w["low"] = group["low"].min().to_numpy()
+    w["volume"] = group["volume"].sum(min_count=1).to_numpy()
+    return w.reset_index(drop=True)
+
+
+def apply_strategy_group(df_symbol):
+    return weekly_signals(weekly_bars(df_symbol))
+
+
+def weekly_signals(candles):
+    """EMA lengths, HalfTrend and both setup windows count weekly bars."""
+    df = candles.copy().reset_index(drop=True)
 
     # ---- EMAs ----
     df["ema_fast"] = df["close"].ewm(span=EMA_FAST, adjust=False).mean()
@@ -344,7 +366,7 @@ def apply_strategy_group(df_symbol):
     df["sell_grade"] = grade(df["sell_zone"], df["sell_trigger"], zone_sell_today)
 
     # Score the daily RSI at the qualifying zone before the HalfTrend flip.
-    # A WATCH candidate uses today's zone RSI; rankings never override the
+    # A WATCH candidate uses the current weekly close's RSI; rankings never override the
     # original EMA and HalfTrend eligibility rules.
     for side, setups in (("buy", buy_setup), ("sell", sell_setup)):
         confirmed = df[side+"_grade"].eq("A").to_numpy()
@@ -367,11 +389,9 @@ def apply_strategy_group(df_symbol):
     )
 
     # Not enough history -> no signals
-    if len(df) < MIN_BARS:
-        df["buy_grade"] = ""
-        df["sell_grade"] = ""
-        df["sell_extended"] = False
-        df["buy_oversold"] = False
+    warmup = df.index < MIN_BARS - 1
+    df.loc[warmup, ["buy_grade", "sell_grade"]] = ""
+    df.loc[warmup, ["sell_extended", "buy_oversold"]] = False
 
     # Risk view: stop = HalfTrend line
     df["buy_risk_pct"] = (df["close"] - df["ht_line"]) / df["close"] * 100
