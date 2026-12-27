@@ -31,6 +31,17 @@ from .config import (ADJUST_ATR_MULT, CAPITAL, FUT_TOL_HARD, FUT_TOL_WARN, LOT_F
 nan = np.nan
 
 
+def default_session_day(now_ist, event):
+    """Map a delayed GitHub evening job to the session it was meant to scan."""
+    # The only scheduled slots are 19:00 and 21:00 IST. A queue delay can
+    # carry either past midnight. Resolve this before the weekend check so
+    # early Saturday can still process Friday. Never search back past a
+    # holiday, and leave workflow_dispatch, local runs and explicit dates alone.
+    if event == "schedule" and now_ist.hour < 12:
+        return now_ist.date() - dt.timedelta(days=1)
+    return now_ist.date()
+
+
 def build(args):
     archive = getattr(args, "replay", None)
     local = any((args.bhav_file, args.hist_file, args.cash_file, args.part_file, args.contract_file))
@@ -62,7 +73,11 @@ def build_locked(args, mode):
         if args.date:
             day = dt.date.fromisoformat(args.date)
         else:
-            day = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date()
+            started_ist = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30)))
+            day = default_session_day(started_ist, os.getenv("GITHUB_EVENT_NAME"))
+            if day != started_ist.date():
+                print(f"Delayed evening schedule started {started_ist:%Y-%m-%d %H:%M} IST. "
+                      f"Checking the {day} session.")
             if day.weekday() >= 5:
                 print(f"Weekend on {day}. No scheduled report.")
                 return
