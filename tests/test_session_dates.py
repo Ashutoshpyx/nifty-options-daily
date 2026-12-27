@@ -57,7 +57,7 @@ class SessionDates(unittest.TestCase):
                 with patch.object(build_report, "dt", wraps=dt) as clock, \
                         patch.object(data, "nse_session", return_value=session) as make_session, \
                         patch.object(data, "load_master") as master, \
-                        patch.dict(os.environ, GITHUB_OUTPUT=str(output)), \
+                        patch.dict(os.environ, GITHUB_OUTPUT=str(output), GITHUB_EVENT_NAME="workflow_dispatch"), \
                         contextlib.redirect_stdout(io.StringIO()) as log:
                     clock.datetime.now.return_value = moment
                     build_report.build_locked(args, "exchange")
@@ -69,6 +69,40 @@ class SessionDates(unittest.TestCase):
                     self.assertIn("No report published", log.getvalue())
                     for call in session.get.call_args_list:
                         self.assertIn("20270104_F_0000.csv.zip", call.args[0])
+
+    def test_evening_schedule_rollover_and_manual_run(self):
+        ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
+        for local, session in [
+            ("2026-12-24 19:00", "2026-12-24"),
+            ("2026-12-24 21:00", "2026-12-24"),
+            ("2026-12-25 00:00", "2026-12-24"),
+            ("2026-12-25 01:08", "2026-12-24"),
+            ("2026-12-25 02:15", "2026-12-24"),
+            ("2026-12-26 03:30", "2026-12-25"),  # no holiday backtracking
+            ("2027-01-01 11:59", "2026-12-31"),
+            ("2027-01-01 12:00", "2027-01-01"),
+        ]:
+            now = dt.datetime.fromisoformat(local).replace(tzinfo=ist)
+            with self.subTest(local=local):
+                self.assertEqual(build_report.default_session_day(now, "schedule"),
+                                 dt.date.fromisoformat(session))
+                for event in ("workflow_dispatch", None):
+                    self.assertEqual(build_report.default_session_day(now, event), now.date())
+
+    def test_scheduled_date_is_chosen_before_weekend_and_fetch(self):
+        args = Namespace(bhav_file=None, date=None, force=False)
+        # Reproduce the actual Thursday run and a delayed Friday run.
+        for moment, expected in [(dt.datetime(2026, 12, 25, 1, 8), dt.date(2026, 12, 24)),
+                                 (dt.datetime(2026, 12, 19, 2, 5), dt.date(2026, 12, 18))]:
+            with self.subTest(start=moment), patch.dict(os.environ, GITHUB_EVENT_NAME="schedule"), \
+                    patch.object(build_report, "dt", wraps=dt) as clock, \
+                    patch.object(data, "nse_session") as connect, \
+                    patch.object(data, "fetch_fo_bhavcopy", return_value=None) as fetch, \
+                    contextlib.redirect_stdout(io.StringIO()) as log:
+                clock.datetime.now.return_value = moment
+                build_report.build_locked(args, "exchange")
+                fetch.assert_called_once_with(expected, connect.return_value)
+                self.assertIn("No report published", log.getvalue())
 
     def test_explicit_missing_session_fails(self):
         session = Mock()
