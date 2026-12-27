@@ -233,34 +233,16 @@ publish in `docs/` and `reports/`. The overlay uses only the existing EOD
 chains and daily NIFTY/VIX history, with no new feeds or intraday observations.
 
 
-## Daily EMA Band + HalfTrend stock scan
+## Weekly stock charts with a daily scan
 
-The NIFTY closing report workflow also scans the supplied list of NSE stocks using Yahoo Finance daily bars. The four stock lists appear below the options analysis in the dashboard and the Markdown brief. The closing report email includes both reports in one HTML attachment and a separate stock workbook. The workflow artifact includes the same workbook under reports/ema, named by session date.
+The same NIFTY closing workflow refreshes the stock watchlist after each trading day. The regular 7 PM IST run and 9 PM backup are unchanged. The options analysis runs separately from the stock calculations.
 
-BUY and SELL carry the scanner's A and WATCH grades. A requires an EMA-band pullback followed by a qualifying HalfTrend turn. WATCH identifies stocks currently inside the band without a qualifying trigger. The main stock lists now rank within grade using a flexible 0–100 RSI score.
-Compute 14-period Wilder RSI independently on daily closes, completed weekly
-closes (weeks ending Friday), and completed monthly closes. The weekly and
-monthly readings refer to the strictly previous calendar period, including
-on its last observed trading day. This conservative convention avoids using
-an unfinished period or any future closing price.
+### Reading the Stocks tab
 
-For BUY, the monthly and weekly contributions are 35% and 40% of their RSI
-values. For SELL, use 100 minus these RSI readings. The remaining 25% comes
-from daily RSI on the qualifying pullback/bounce (most recent zone on or before
-the qualifying HalfTrend flip for A; today's zone for WATCH). Full daily
-points are earned between 40–45 for BUY and 55–60 for SELL. The daily
-component declines linearly to zero across 20 RSI points outside that band.
-All original EMA/HalfTrend qualifying setups remain eligible, including
-stocks outside the preferred RSI zones. List A before WATCH, highest score
-first within each grade, missing scores last within their grade. The Excel
-and report show daily, weekly and monthly RSI, setup RSI and score. The
-score is a ranking heuristic, not a probability of profit.
+- **Confirmed through** names the last completed weekly candle. The scanner groups Yahoo daily bars by trading week, using the first open, highest high, lowest low, final close and total volume. EMA 100, 200 and 400, HalfTrend, the 200–400 band and both five-bar setup windows all use weekly candles. Stocks require a current session bar and at least 400 completed weeks.
+- **BUY A** means the weekly EMAs are stacked upward, a weekly close entered the band and HalfTrend flipped up on or after that close. Both events must fall within the last five weekly candles. The stack must remain bullish with the latest weekly close at or above EMA 400 and HalfTrend still up. SELL A mirrors these conditions. WATCH means a current weekly band close without a confirmed turn. A setup may appear again on successive days.
+- **Forming this week** compares the last confirmed label with the current weekly candle after each completed daily session. These changes can disappear before Friday. Friday closes confirm the week. If Friday has no report, the next week's first scan uses the last observed session of the prior week. A missing symbol at the expected weekly close is marked in Coverage.
+- **Prices** use the confirmed close for the weekly HalfTrend line and signed risk distance. Latest shows the most recent daily close. Coverage records the confirmed and developing EMA values, HalfTrend levels, directions and labels. The indicators give context only and do not place orders.
+- **Ranking** keeps A ahead of WATCH. The 14-period Wilder RSI score uses 35% prior monthly RSI, 40% prior weekly RSI and 25% daily RSI at the last session of the qualifying weekly band candle. Higher timeframes use the period before that observation's respective week or month for each reading. SELL reverses the direction. Daily RSI earns full points at 40–45 for BUY and 55–60 for SELL, declining linearly over 20 points outside the band. Missing scores rank last. Oversold BUY and extended SELL use weekly bars and retain depth ranking.
 
-The oversold buy list and extended sell list retain the scanner's separate
-filters and depth ranking, and display the RSI readings for context. These
-stock signals do not feed the NIFTY strategy or position sizing. See SCAN in
-src/config.py for the score weights, RSI length, daily zones and falloff.
-
-Coverage shows how many watchlist symbols had a bar on the report date and at least 400 daily bars. Check the Coverage sheet for skipped symbols. A scan with no usable session data displays as unavailable. Offline replay reads the dated workbook if present. To retry the scan for the current trading day, select **Run workflow** and enable **Regenerate today's report**.
-
-If the old standalone scanner is still scheduled in another repository, disable that schedule to avoid duplicate emails.
+The dashboard, Markdown report and attached workbook use the same scan. The workflow stores the workbook under reports/ema. Offline replay reads the original dated workbook, including historical daily scans. If a live weekly scan fails, an older daily workbook cannot replace it. The supplied watchlist stays as configured in src/ema_scanner.py. RSI weights are in src/config.py.
