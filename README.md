@@ -65,9 +65,15 @@ This is the full project. The report needs no NSE holiday API, saved holiday lis
 2. For an existing repository, replace the workflow, `src/`, `tests/`, `requirements.txt`, `pytest.ini` and `README.md` with this version. Merge the bundled archives without overwriting newer `data/`, `reports/` or `docs/`. Include the saved 30 November and 8 December 2026 snapshots for the tests. The old holiday updater and its CSV and coverage files can be removed. No current code uses them.
 3. Enable GitHub Actions. Check **Settings > Actions > General > Workflow permissions**. The report job requests `contents: write` to commit dated data and reports. The default branch must allow the workflow to push.
 4. For email or artifacts without a website, set the repository variable `PUBLISH_PAGES` to `false` under **Settings > Secrets and variables > Actions > Variables**. To publish a website, enable GitHub Actions under **Settings > Pages** and leave that variable unset.
-5. Optional Gmail delivery uses repository Actions secrets `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` and `EMAIL_TO`. Existing `GMAIL_USER` and `MAIL_TO` names also work. Optional Telegram delivery uses `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. Keep credentials out of source files.
-6. After the current session's data is published, open **Actions > NIFTY closing report > Run workflow** on the default branch. The weekday schedule requests 7 PM IST with a 9 PM backup. The manual **Regenerate today's report** option can resend an already successful notification.
+5. Set `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD` in repository Actions secrets. `EMAIL_TO` sets the recipient and defaults to the sender. The aliases `GMAIL_USER` and `MAIL_TO` still work. Missing Gmail credentials now fail the email step. Telegram remains optional via `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. Keep credentials out of source files.
+6. Weekday runs are scheduled for 7 PM and 9 PM IST. For a manual run, open **Actions > NIFTY closing report > Run workflow** on the default branch. **Build and email today** sends the current session’s verified report or builds it if needed. Choosing it again resends the email. **Rebuild and resend today** refreshes market data and repeats configured notifications. **Website only (no email)** republishes the last verified dashboard.
 7. Check the date in `reports/latest.md` and `docs/index.html`. A successful publication also provides a run summary and a downloadable artifact. The ZIP contains historical examples. Open `examples/replay-2026-12-08.html` or `examples/replay-2026-12-08.md` to see the updated layout offline.
+
+## Check email delivery
+
+Open the run summary. **Gmail accepted** means the mail server accepted the message. A missing NSE file leaves the last report untouched and sends nothing. The next scheduled run checks again for its intended date.
+
+A new report commit includes `data/email/YYYY-MM-DD.pending`. Gmail acceptance clears that marker in a second commit. If sending fails, the backup can retry the verified report for the same date without downloading it again. If the confirmation commit fails after Gmail accepts the message, check the inbox before retrying because delivery may repeat.
 
 ## How dates and data work
 
@@ -77,7 +83,7 @@ This is the full project. The report needs no NSE holiday API, saved holiday lis
 - **Contract expiries.** Take the first listed expiry strictly after the estimated exit and the following listed expiry. The live report reads the dated master and checks the option rows. Offline replay uses stored option expiry dates and matches monthly dates to NIFTY futures in the snapshot. This includes exchange-shifted expiries and works across year-end.
 - **Historical sessions.** The 5- and 20-session FII cash totals use dates with observed NIFTY closes through the report date. A missing or inconsistent cash observation makes the total unavailable.
 
-Optional cash and index-futures positioning use the same session. Missing institutional numbers are marked unavailable. An already published session is skipped unless forced, including when optional figures arrive later. The latest report is a dated closing snapshot. Check live liquidity before using strikes.
+Optional cash and index-futures positioning use the same session. Missing institutional numbers are marked unavailable. Scheduled runs skip reports already published for that date unless email is pending. Use **Rebuild and resend today** for updated optional figures. The latest report is a dated closing snapshot. Check live liquidity before using strikes.
 
 ## Selection rules
 
