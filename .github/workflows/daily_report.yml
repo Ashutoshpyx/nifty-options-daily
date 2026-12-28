@@ -5,14 +5,15 @@ on:
     - cron: '30 15 * * 1-5'  # 21:00 IST backup
   workflow_dispatch:
     inputs:
-      force:
-        description: Regenerate today's report
-        type: boolean
-        default: false
-      pages_only:
-        description: Republish saved HTML only (no market fetch or email)
-        type: boolean
-        default: false
+      mode:
+        description: Action for this run
+        type: choice
+        required: true
+        default: 'Build and email today'
+        options:
+          - 'Build and email today'
+          - 'Rebuild and resend today'
+          - 'Website only (no email)'
 
 permissions:
   contents: write
@@ -25,52 +26,157 @@ jobs:
     if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      deploy: ${{ steps.session.outputs.deploy == 'yes' || steps.build.outputs.published != '' }}
     steps:
+      # Read current delivery state even when a delayed run was queued before the first push.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: pip
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -t .
-      - name: Verify existing dashboard for a layout-only deployment
-        if: inputs.pages_only
+
+      - name: Select session and check for mail awaiting delivery
+        id: session
+        env:
+          MODE: ${{ inputs.mode }}
         run: |
           python - <<'PY'
-          from datetime import date
+          import datetime as dt
+          import json, os
           from hashlib import sha256
-          import json
           from pathlib import Path
+          from zoneinfo import ZoneInfo
+          from src.build_report import default_session_day
 
-          day = date.fromisoformat(max(Path("docs").glob("????-??-??.html")).stem)
-          record = json.loads(Path(f"data/verified_v1/{day}.complete").read_text())
-          for path, field in [("docs/index.html", "html"), (f"docs/{day}.html", "html"),
-                              ("reports/latest.md", "brief"), (f"reports/{day}.md", "brief")]:
-              if sha256(Path(path).read_bytes()).hexdigest() != record[field]:
-                  raise SystemExit(f"Saved session mismatch in {path}")
-          print(f"Republishing the verified dashboard for {day}.")
+          def output(key, value):
+              with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+                  print(f"{key}={value}", file=f)
+
+          def note(message):
+              print(message)
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+                  print(message, file=f)
+
+          event = os.environ["GITHUB_EVENT_NAME"]
+          manual = event == "workflow_dispatch"
+          mode = os.getenv("MODE", "") if manual else ""
+          site = mode == "Website only (no email)"
+          force = mode == "Rebuild and resend today"
+          now = dt.datetime.now(ZoneInfo("Asia/Kolkata"))
+          day = default_session_day(now, event)
+          latest = max((p.stem for p in Path("docs").glob("????-??-??.html")), default="")
+          if site:
+              if not latest:
+                  raise SystemExit("No saved dashboard to deploy.")
+              day = dt.date.fromisoformat(latest)
+          output("day", day)
+          note(f"### NIFTY session {day} · started {now:%d %b %H:%M} IST")
+          if not site and day.weekday() >= 5:
+              note("Weekend. No new report or email.")
+          elif not site and str(day) < latest:
+              note("A newer report exists. No older report will be sent.")
+          elif latest == str(day) and not force:
+              record = json.loads(Path(f"data/verified_v1/{day}.complete").read_text())
+              for path, field in [("docs/index.html", "html"), (f"docs/{day}.html", "html"),
+                                  ("reports/latest.md", "brief"), (f"reports/{day}.md", "brief")]:
+                  if sha256(Path(path).read_bytes()).hexdigest() != record[field]:
+                      raise SystemExit(f"Report mismatch in {path}. Check saved data before sending.")
+              if site:
+                  output("deploy", "yes")
+                  note("Website only was selected. Email intentionally disabled.")
+              elif manual or Path(f"data/email/{day}.pending").is_file():
+                  output("email", day)
+                  output("deploy", "yes")
+                  note("Using the verified report for this session. No market download needed.")
+              else:
+                  note("Already published with no pending email. Skipping duplicate.")
+          else:
+              output("build", "yes")
           PY
+
       - name: Generate closing report
-        if: github.event_name != 'workflow_dispatch' || inputs.pages_only != true
+        if: steps.session.outputs.build == 'yes'
         id: build
-        run: python -m src.build_report ${{ inputs.force && '--force' || '' }}
-      - name: Publish report and session data
-        if: steps.build.outputs.published != ''
+        run: python -m src.build_report ${{ inputs.mode == 'Rebuild and resend today' && '--force' || '' }}
+
+      - name: Explain a missing report
+        if: steps.session.outputs.build == 'yes' && steps.build.outputs.published == ''
         run: |
+          message="No new NSE report for ${{ steps.session.outputs.day }}. The file may be late or the market closed. No email sent. See Generate closing report."
+          echo "::warning::$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish report and record pending delivery
+        id: publish_result
+        if: steps.build.outputs.published != ''
+        env:
+          DAY: ${{ steps.build.outputs.published }}
+          EXPECTED: ${{ steps.session.outputs.day }}
+        run: |
+          test "$DAY" = "$EXPECTED" || { echo "::error::Session changed during build. Aborting."; exit 1; }
+          mkdir -p data/email
+          touch "data/email/$DAY.pending"
           git config user.name report-bot
           git config user.email report-bot@users.noreply.github.com
           git add data reports docs
-          git diff --cached --quiet || git commit -m "NIFTY closing report ${{ steps.build.outputs.published }}"
-          git pull --rebase
-          git push
+          git diff --cached --quiet || git commit -m "NIFTY closing report $DAY"
+          git push origin "HEAD:$GITHUB_REF_NAME"
           cat reports/latest.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Send optional email and Telegram brief
-        if: steps.build.outputs.published != ''
+
+      - name: Email the verified report and workbook
+        if: steps.build.outputs.published != '' || steps.session.outputs.email != ''
         env:
-          REPORT_DAY: ${{ steps.build.outputs.published }}
+          REPORT_DAY: ${{ steps.build.outputs.published || steps.session.outputs.email }}
           GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS || secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           EMAIL_TO: ${{ secrets.EMAIL_TO || secrets.MAIL_TO }}
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import contextlib, os
+          from src import notify
+
+          def status(message):
+              print(message)
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+                  print("\n" + message, file=f)
+
+          day = os.environ["REPORT_DAY"]
+          if not all(os.getenv(k, "").strip() for k in ("GMAIL_ADDRESS", "GMAIL_APP_PASSWORD")):
+              status(f"**Email not sent for {day}.** Check the Gmail sender and app password in Actions secrets.")
+              raise SystemExit(1)
+          text = Path(f"reports/{day}.md").read_text()
+          workbook = Path("reports/ema") / f"ema-{day}.xlsx"
+          if not workbook.is_file():
+              status("Stock workbook unavailable. Sending the dated brief and dashboard.")
+          # The mail helper normally prints recipient addresses. Keep them out of CI logs.
+          with contextlib.redirect_stdout(None):
+              accepted = notify._send_email(text, workbook)
+          if not accepted:
+              status(f"**Email failed for {day}.** Check Gmail settings. Run Build and email today to retry.")
+              raise SystemExit(1)
+          status(f"**Gmail accepted the report for {day}.**")
+          PY
+          pending="data/email/$REPORT_DAY.pending"
+          if test -f "$pending"; then
+            git config user.name report-bot
+            git config user.email report-bot@users.noreply.github.com
+            git rm -- "$pending"
+            git commit -m "Confirm report email for $REPORT_DAY"
+            git push origin "HEAD:$GITHUB_REF_NAME" || {
+              echo "::error::Gmail accepted the message but the delivery record could not be saved. A retry may duplicate it."
+              exit 1
+            }
+          fi
+
+      - name: Send optional Telegram brief for a new report
+        if: always() && !cancelled() && steps.build.outputs.published != '' && steps.publish_result.outcome == 'success'
+        env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
@@ -78,18 +184,15 @@ jobs:
           from pathlib import Path
           import os
           from src import notify
-          text = Path("reports/latest.md").read_text()
-          workbook = Path("reports/ema") / f"ema-{os.environ['REPORT_DAY']}.xlsx"
-          if os.getenv("GMAIL_ADDRESS") and not notify._send_email(text, workbook):
-              raise SystemExit("Email delivery failed. Check Gmail secrets.")
           if os.getenv("TELEGRAM_BOT_TOKEN"):
-              sections = text.split("## ")
+              sections = Path("reports/latest.md").read_text().split("## ")
               brief = "\n".join(s for s in sections if s.startswith(("Market-based trade plan", "15-day decision", "Iron condor", "Two-sided")))
               if not notify._send_telegram(brief[:4000]):
                   raise SystemExit("Telegram delivery failed. Check Telegram secrets.")
           PY
+
       - uses: actions/upload-artifact@v4
-        if: always() && steps.build.outputs.published != ''
+        if: always() && steps.build.outputs.published != '' && steps.publish_result.outcome == 'success'
         with:
           name: nifty-closing-report-${{ steps.build.outputs.published }}
           path: |
@@ -97,14 +200,12 @@ jobs:
             reports/latest.md
             reports/ema/ema-${{ steps.build.outputs.published }}.xlsx
       - uses: actions/upload-pages-artifact@v3
-        if: vars.PUBLISH_PAGES != 'false' && (inputs.pages_only || steps.build.outputs.published != '')
+        if: vars.PUBLISH_PAGES != 'false' && (steps.session.outputs.deploy == 'yes' || steps.build.outputs.published != '')
         with:
           path: docs
-    outputs:
-      published: ${{ steps.build.outputs.published }}
   pages:
     needs: report
-    if: needs.report.result == 'success' && vars.PUBLISH_PAGES != 'false' && (inputs.pages_only || needs.report.outputs.published != '')
+    if: needs.report.result == 'success' && vars.PUBLISH_PAGES != 'false' && needs.report.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
