@@ -1,15 +1,22 @@
-# NIFTY closing report | 28 Dec 2026
+# NIFTY closing report | 30 Dec 2026
 
 ## Market-based trade plan
 
 | Reading | At the close |
 |---|---|
-| Final decision | Wait |
-| Market reason | Prefer the protected wings because ADX 25.6 exceeds the range filter, the required calendar legs lack qualifying quotes or matching lots. ADX 25.6 reaches condor trend limit 25. |
+| Final decision | Iron condor |
+| Market reason | Prefer the protected wings because ADX 24.4 exceeds the range filter, PCR 0.80 is outside the balanced range, the required calendar legs lack qualifying quotes or matching lots. Complete spreads clear the credit-to-risk requirement. |
 | Original watchlist preference | Iron condor |
-| Outlook | Mildly bearish |
+| Outlook | Bearish |
 | Side quantities if entering | 1 put / 2 call packages, 65 units per lot. |
-| Short-strike range floors | Put <= 24,480; call >= 26,159. 507 matched windows. |
+| Short-strike range floors | Put <= 24,201; call >= 25,863. 531 matched windows. |
+| PE legs | Sell 1 x 23900 PE; buy 1 x 23700 PE (19 Jan 2027). |
+| CE legs | Sell 2 x 26000 CE; buy 2 x 26100 CE (19 Jan 2027). |
+| Estimated net premium | INR 1,832.00 credit incl. allowance |
+| Estimated expiry loss at full width | INR 11,168.00 incl. allowance |
+| Net credit / expiry loss | 16.4% |
+| Matched-window touches | Put 6.8%; call 12.1%; either 17.9% |
+| Across either short at holding-period close | 8.7% |
 
 EOD selection. Estimated round-trip allowance INR 50 per individual option lot. Range floors combine adjusted VIX with the 80% historical excursion quantile, matching VIX within 20%. Past touch frequencies use overlapping completed windows, not a P&L or win-rate estimate. Risk amounts are descriptive. Confirm prices and liquidity at entry.
 
@@ -18,14 +25,14 @@ EOD selection. Estimated round-trip allowance INR 50 per individual option lot. 
 | Reading | At the close |
 |---|---|
 | Watchlist preference | Iron condor |
-| Reason | Prefer the protected wings because ADX 25.6 exceeds the range filter, the smaller near/far IV gap is below one vol point. |
-| Entry / target / planned exit | 29 Dec 2026 / 13 Jan 2027 / 13 Jan 2027 |
+| Reason | Prefer the protected wings because ADX 24.4 exceeds the range filter, PCR 0.80 is outside the balanced range, the smaller near/far IV gap is below one vol point. |
+| Entry / target / planned exit | 31 Dec 2026 / 15 Jan 2027 / 15 Jan 2027 |
 | Date assumptions | Entry, exit and session counts are weekday estimates. Confirm market closures before trading. Expiries come from listed contracts. |
 | Short / following expiry | 19 Jan 2027 / 25 Jan 2027 |
-| 15-day NIFTY range | 24,724 to 26,057 (±667) |
-| Closing technicals | NIFTY 25,390.65 (+0.44%) · Mixed / changing · RSI 48.9 · ADX 25.6 |
-| India VIX | 12.95 · percentile 34 · five-session change -3.3% |
-| Institutional positioning | Mixed · FII cash +1,298 and DII cash -442 crore · FII index futures long share 23.7% |
+| 15-day NIFTY range | 24,398 to 25,759 (±681) |
+| Closing technicals | NIFTY 25,078.65 (-0.78%) · Mixed / changing · RSI 41.9 · ADX 24.4 |
+| India VIX | 13.39 · percentile 42 · five-session change +0.1% |
+| Institutional positioning | Mixed · FII cash -369 and DII cash +2,479 crore · FII index futures long share 21.7% |
 
 VIX band = closing NIFTY × annualised VIX / 100 × √(15/365), on either side of spot. The index can cross this band during the holding period.
 
@@ -33,8 +40,8 @@ VIX band = closing NIFTY × annualised VIX / 100 × √(15/365), on either side 
 
 | Expiry | OI PCR | Put support | Call resistance | Put OI added | Call OI added |
 |---|---|---|---|---|---|
-| 19 Jan | 0.99 | 24,500 (1.42L), 25,000 (0.90L), 24,000 (0.79L) | 26,000 (0.97L), 26,500 (0.87L), 27,000 (0.46L) | 24,500 (0.60L), 25,000 (0.30L), 24,000 (0.22L) | 26,000 (0.15L), 26,500 (0.14L), 26,600 (0.13L) |
-| 25 Jan | 1.06 | 25,000 (55.37L), 24,000 (26.14L), 24,500 (24.52L) | 25,500 (74.83L), 26,000 (55.45L), 27,000 (33.75L) | 25,300 (10.55L), 25,200 (6.58L), 25,250 (6.40L) | 25,500 (27.11L), 25,400 (11.91L), 25,550 (9.97L) |
+| 19 Jan | 0.80 | 24,500 (2.36L), 24,000 (1.45L), 25,000 (1.20L) | 26,000 (2.26L), 26,500 (2.05L), 25,300 (1.22L) | 24,500 (0.70L), 24,700 (0.54L), 25,000 (0.45L) | 25,300 (0.91L), 26,000 (0.87L), 25,650 (0.77L) |
+| 25 Jan | 1.06 | 25,000 (66.70L), 24,500 (32.93L), 24,000 (31.48L) | 25,500 (82.30L), 26,000 (57.68L), 27,000 (39.85L) | 23,000 (4.43L), 23,200 (3.68L), 24,000 (3.48L) | 25,200 (6.23L), 25,100 (3.41L), 27,000 (3.36L) |
 
 Figures in parentheses are underlying units in lakh. PCR uses total put OI divided by total call OI for the listed expiry.
 
@@ -42,8 +49,8 @@ Figures in parentheses are underlying units in lakh. PCR uses total put OI divid
 
 | Short leg | Long leg | Short distance | Short OI (change) | Volume short / long | Past short touches |
 |---|---|---|---|---|---|
-| Sell 1 × 24,700 PE · 19 Jan | Buy 1 × 24,500 PE · 19 Jan | 2.7% | 19,110 (+8,255) | 495 / 2,842 | 29% (738 windows) |
-| Sell 1 × 26,500 CE · 19 Jan | Buy 1 × 26,700 CE · 19 Jan | 4.4% | 87,230 (+14,235) | 2,848 / 263 | 10% (738 windows) |
+| Sell 1 × 24,200 PE · 19 Jan | Buy 1 × 24,000 PE · 19 Jan | 3.5% | 54,210 (+41,015) | 2,271 / 4,866 | 20% (738 windows) |
+| Sell 1 × 26,000 CE · 19 Jan | Buy 1 × 26,200 CE · 19 Jan | 3.7% | 225,875 (+87,165) | 11,378 / 4,125 | 15% (738 windows) |
 
 Touch rates use overlapping historical windows matched to the estimated weekday count through the planned exit.
 
@@ -51,23 +58,39 @@ Touch rates use overlapping historical windows matched to the estimated weekday 
 
 | Short leg | Long leg | Short distance | Short OI (change) | Volume short / long | Past short touches | Near / far IV (gap) |
 |---|---|---|---|---|---|---|
-| Sell 2 × 24,500 PE · 19 Jan | Buy 1 × 24,500 PE · 25 Jan | 3.5% | 142,480 (+59,605) | 2,842 / 44,992 | 20% (738 windows) | 13.85% / 13.79% (+0.06 pts) |
-| Sell 2 × 26,500 CE · 19 Jan | Buy 1 × 26,500 CE · 25 Jan | 4.4% | 87,230 (+14,235) | 2,848 / 45,000 | 10% (738 windows) | 11.37% / 11.33% (+0.05 pts) |
+| Sell 2 × 24,200 PE · 19 Jan | Buy 1 × 24,200 PE · 25 Jan | 3.5% | 54,210 (+41,015) | 2,271 / 17,011 | 20% (738 windows) | 13.76% / 13.93% (-0.17 pts) |
+| Sell 2 × 26,000 CE · 19 Jan | Buy 1 × 26,000 CE · 25 Jan | 3.7% | 225,875 (+87,165) | 11,378 / 166,175 | 15% (738 windows) | 12.17% / 12.14% (+0.03 pts) |
 
 Touch rates use overlapping historical windows matched to the estimated weekday count through the planned exit. Selling two near lots and buying one far lot on each side leaves uncapped upside exposure.
 
 ## Final plan | planned-exit stress
 
+| Spot at exit | -3 vol pts | +0 vol pts | +3 vol pts | +6 vol pts |
+|---|---|---|---|---|
+| -2 SD (23,717) | -5,447.52 | -5,245.36 | -5,112.78 | -5,020.46 |
+| -1 SD (24,398) | +1,626.35 | +1,282.16 | +860.52 | +428.33 |
+| +0 SD (25,079) | +1,831.08 | +1,803.96 | +1,677.21 | +1,410.78 |
+| +1 SD (25,759) | -88.47 | -966.01 | -1,594.42 | -2,052.02 |
+| +2 SD (26,440) | -10,534.86 | -9,805.11 | -9,131.16 | -8,570.11 |
 
-Unavailable: no complete final plan or valid repricing inputs.
+Est. exit 15 Jan 2027. Reference signed EOD mark INR -2,132.00; allowance INR 300.00. Estimated P&L in INR including round-trip allowance for all selected lots. Sticky-strike IV, fixed annualised forward carry and assumed maturity beta. A spot move of 1 SD is the original 15-day VIX half-width. Stress results are hypothetical and do not affect trade eligibility.
+
+## Final plan | position Greeks
+
+| As of | Delta | Gamma | Theta/day | Vega/vol pt |
+|---|---|---|---|---|
+| Report close | -2.63 | -0.008514 | +121.16 | -371.35 |
+| Est. exit 15 Jan | -0.22 | -0.002506 | +22.11 | -27.70 |
+
+Actual selected quantities. Exit Greeks assume unchanged spot and strike IV. Amounts in INR per index point, point squared, day and one vol point respectively.
 
 ## Volatility overlay
 
 | Decision | Advisory only | Why |
 |---|---|---|
-| Range width | Tighten 0.885x / put 24,801 / call 25,980 | Front IV 12.28% vs blended RV 10.87% (HV20 and matched forward RV). |
+| Range width | Tighten 0.782x / put 24,546 / call 25,611 | Front IV 12.44% vs blended RV 9.73% (HV20 and matched forward RV). |
 | Structure lean | Iron condor (agrees with preference: Iron condor) | IV covers HV20, but the calendar lacks two qualifying gaps or positive GEX. |
-| Put/call tilt | Heavier call-side selling in both | Mildly bearish. Extra calls: skew does not support, market gamma supports. |
+| Put/call tilt | Heavier call-side selling in both | Bearish. Extra calls: skew does not support, market gamma supports. |
 
 EOD heuristics only. Band edges are reference levels before liquidity checks. The final plan reports the intended side quantities and qualifying legs.
 
@@ -75,12 +98,12 @@ EOD heuristics only. Band edges are reference levels before liquidity checks. Th
 
 | Expiry | ATM IV | Measure | RV | IV - RV | IV/RV | Spread rank (1y) |
 |---|---|---|---|---|---|---|
-| Front 19 Jan | 12.28% | HV10 | 7.90% | +4.39 | 1.556x | building history (3/20) |
-| Front 19 Jan | 12.28% | HV20 | 12.11% | +0.17 | 1.014x | building history (3/20) |
-| Front 19 Jan | 12.28% | Parkinson 20 | 10.50% | +1.79 | 1.170x | building history (3/20) |
-| Back 25 Jan | 12.30% | HV10 | 7.90% | +4.41 | 1.558x | building history (3/20) |
-| Back 25 Jan | 12.30% | HV20 | 12.11% | +0.19 | 1.016x | building history (3/20) |
-| Back 25 Jan | 12.30% | Parkinson 20 | 10.50% | +1.81 | 1.172x | building history (3/20) |
+| Front 19 Jan | 12.44% | HV10 | 8.22% | +4.22 | 1.513x | building history (4/20) |
+| Front 19 Jan | 12.44% | HV20 | 8.93% | +3.51 | 1.393x | building history (4/20) |
+| Front 19 Jan | 12.44% | Parkinson 20 | 10.80% | +1.64 | 1.152x | building history (4/20) |
+| Back 25 Jan | 12.63% | HV10 | 8.22% | +4.41 | 1.536x | building history (4/20) |
+| Back 25 Jan | 12.63% | HV20 | 8.93% | +3.70 | 1.414x | building history (4/20) |
+| Back 25 Jan | 12.63% | Parkinson 20 | 10.80% | +1.83 | 1.169x | building history (4/20) |
 
 Annualised. Positive spreads mean IV exceeds trailing realised volatility. Parkinson uses daily high/low ranges. Ranks compare available observations for the same expiry role.
 
@@ -88,20 +111,20 @@ Annualised. Positive spreads mean IV exceeds trailing realised volatility. Parki
 
 | Historical measure | Reading |
 |---|---|
-| Median next 15-day RV / starting VIX | 0.743x |
-| VIX up at least 20% within 15 days | 22.6% |
+| Median next 15-day RV / starting VIX | 0.787x |
+| VIX up at least 20% within 15 days | 21.6% |
 | VIX up at least 30% within 15 days | 7.8% |
-| VIX vol-of-vol (20 sessions, annualised) | 41.44% |
-| VIX 1-day / 5-day z-score | +0.49 / -0.44 |
+| VIX vol-of-vol (20 sessions, annualised) | 43.19% |
+| VIX 1-day / 5-day z-score | +0.53 / -0.04 |
 
-115 overlapping completed windows within 15 percentile points of today's 34.1 rank. Spikes use the highest subsequent EOD close. Z-scores compare log changes with the preceding 60 like-horizon changes.
+102 overlapping completed windows within 15 percentile points of today's 41.7 rank. Spikes use the highest subsequent EOD close. Z-scores compare log changes with the preceding 60 like-horizon changes.
 
 ## 25-delta skew and curvature
 
 | Expiry | ATM % | Put % | Call % | Risk reversal | RR rank | Butterfly | BF rank |
 |---|---|---|---|---|---|---|---|
-| Front 19 Jan | 12.28 | 12.85 | 11.47 | -1.38 | building history (3/20) | -0.12 | building history (3/20) |
-| Back 25 Jan | 12.30 | 12.96 | 11.36 | -1.60 | building history (3/20) | -0.14 | building history (3/20) |
+| Front 19 Jan | 12.44 | 12.98 | 12.14 | -0.84 | building history (4/20) | +0.12 | building history (4/20) |
+| Back 25 Jan | 12.63 | 13.12 | 12.26 | -0.86 | building history (4/20) | +0.06 | building history (4/20) |
 
 RR = call IV minus put IV. Negative means richer puts. Butterfly = average wing IV minus ATM IV. Interpolate between liquid OTM quotes in absolute forward delta. Spreads in vol points.
 
@@ -109,10 +132,10 @@ RR = call IV minus put IV. Negative means richer puts. Butterfly = average wing 
 
 | Structure | Short | Front IV / vs ATM | Rank | Back IV / vs ATM | Rank | Front - back | Gap rank |
 |---|---|---|---|---|---|---|---|
-| Iron condor | 24,700 PE | 13.46 / +1.18 | building history (3/20) | 13.38 / +1.08 | building history (3/20) | +0.08 inverted | building history (3/20) |
-| Iron condor | 26,500 CE | 11.37 / -0.91 | building history (3/20) | 11.33 / -0.98 | building history (3/20) | +0.05 inverted | building history (3/20) |
-| 2:1 ratio calendar | 24,500 PE | 13.85 / +1.57 | building history (3/20) | 13.79 / +1.48 | building history (3/20) | +0.06 inverted | building history (3/20) |
-| 2:1 ratio calendar | 26,500 CE | 11.37 / -0.91 | building history (3/20) | 11.33 / -0.98 | building history (3/20) | +0.05 inverted | building history (3/20) |
+| Iron condor | 24,200 PE | 13.76 / +1.32 | building history (4/20) | 13.93 / +1.30 | building history (4/20) | -0.17 | building history (4/20) |
+| Iron condor | 26,000 CE | 12.17 / -0.27 | building history (4/20) | 12.14 / -0.49 | building history (4/20) | +0.03 inverted | building history (4/20) |
+| 2:1 ratio calendar | 24,200 PE | 13.76 / +1.32 | building history (4/20) | 13.93 / +1.30 | building history (4/20) | -0.17 | building history (4/20) |
+| 2:1 ratio calendar | 26,000 CE | 12.17 / -0.27 | building history (4/20) | 12.14 / -0.49 | building history (4/20) | +0.03 inverted | building history (4/20) |
 
 IV in percent, differences in points. Positive gap flags inversion. Side ranks compare IV minus ATM. The back quote must independently meet the liquidity screen.
 
@@ -120,10 +143,10 @@ IV in percent, differences in points. Positive gap flags inversion. Side ranks c
 
 | Structure | Short | 2 x abs(delta) | Past touches | Gap (pp) | Proxy |
 |---|---|---|---|---|---|
-| Iron condor | 24,700 PE | 33.4% | 29.1% | +4.2 | Expiry proxy higher |
-| Iron condor | 26,500 CE | 16.8% | 10.0% | +6.7 | Expiry proxy higher |
-| 2:1 ratio calendar | 24,500 PE | 23.8% | 20.3% | +3.5 | Expiry proxy higher |
-| 2:1 ratio calendar | 26,500 CE | 16.8% | 10.0% | +6.7 | Expiry proxy higher |
+| Iron condor | 24,200 PE | 20.0% | 20.3% | -0.3 | Historical frequency higher |
+| Iron condor | 26,000 CE | 28.4% | 15.0% | +13.3 | Expiry proxy higher |
+| 2:1 ratio calendar | 24,200 PE | 20.0% | 20.3% | -0.3 | Historical frequency higher |
+| 2:1 ratio calendar | 26,000 CE | 28.4% | 15.0% | +13.3 | Expiry proxy higher |
 
 Twice absolute spot delta capped at 100% is an expiry heuristic. Past touches use the planned holding window. The horizons differ. This gap describes two touch measures and is excluded from strike ranking.
 
@@ -131,24 +154,24 @@ Twice absolute spot delta capped at 100% is an expiry heuristic. Past touches us
 
 | Structure | Short | As of | Gamma | Theta/day | Gamma/theta |
 |---|---|---|---|---|---|
-| Iron condor | 24,700 PE | Entry 29 Dec | -0.00456456 | +60.44 | -7.5525e-05 |
-| Iron condor | 24,700 PE | Exit 13 Jan | -0.0081215 | +120.77 | -6.7249e-05 |
-| Iron condor | 24,700 PE | Expiry 19 Jan | +0 | +0.00 | unavailable |
-| Iron condor | 26,500 CE | Entry 29 Dec | -0.00884317 | +92.74 | -9.5359e-05 |
-| Iron condor | 26,500 CE | Exit 13 Jan | -0.00179732 | +15.26 | -0.00011777 |
-| Iron condor | 26,500 CE | Expiry 19 Jan | +0 | +0.00 | unavailable |
-| Iron condor | Net | Entry 29 Dec | -0.0134077 | +153.17 | -8.7533e-05 |
-| Iron condor | Net | Exit 13 Jan | -0.00991882 | +136.03 | -7.2917e-05 |
+| Iron condor | 24,200 PE | Entry 31 Dec | -0.00402348 | +55.64 | -7.2312e-05 |
+| Iron condor | 24,200 PE | Exit 15 Jan | -0.00205294 | +23.51 | -8.7304e-05 |
+| Iron condor | 24,200 PE | Expiry 19 Jan | +0 | +0.00 | unavailable |
+| Iron condor | 26,000 CE | Entry 31 Dec | -0.0115601 | +145.10 | -7.967e-05 |
+| Iron condor | 26,000 CE | Exit 15 Jan | -0.00310667 | +26.11 | -0.00011899 |
+| Iron condor | 26,000 CE | Expiry 19 Jan | +0 | +0.00 | unavailable |
+| Iron condor | Net | Entry 31 Dec | -0.0155836 | +200.74 | -7.7631e-05 |
+| Iron condor | Net | Exit 15 Jan | -0.0051596 | +49.62 | -0.00010398 |
 | Iron condor | Net | Expiry 19 Jan | +0 | +0.00 | unavailable |
-| 2:1 ratio calendar | 24,500 PE | Entry 29 Dec | -0.0151686 | +256.78 | -5.9072e-05 |
-| 2:1 ratio calendar | 24,500 PE | Exit 13 Jan | -0.000665821 | -12.22 | +5.4479e-05 |
-| 2:1 ratio calendar | 24,500 PE | Expiry 19 Jan | +0.00643648 | -92.46 | -6.9611e-05 |
-| 2:1 ratio calendar | 26,500 CE | Entry 29 Dec | -0.0224536 | +253.02 | -8.8743e-05 |
-| 2:1 ratio calendar | 26,500 CE | Exit 13 Jan | +0.0098462 | -115.78 | -8.5041e-05 |
-| 2:1 ratio calendar | 26,500 CE | Expiry 19 Jan | +0.00237675 | -19.57 | -0.00012144 |
-| 2:1 ratio calendar | Net | Entry 29 Dec | -0.0376222 | +509.80 | -7.3798e-05 |
-| 2:1 ratio calendar | Net | Exit 13 Jan | +0.00918038 | -128.00 | -7.172e-05 |
-| 2:1 ratio calendar | Net | Expiry 19 Jan | +0.00881323 | -112.03 | -7.8665e-05 |
+| 2:1 ratio calendar | 24,200 PE | Entry 31 Dec | -0.0136972 | +214.14 | -6.3963e-05 |
+| 2:1 ratio calendar | 24,200 PE | Exit 15 Jan | +0.00571011 | -117.73 | -4.8503e-05 |
+| 2:1 ratio calendar | 24,200 PE | Expiry 19 Jan | +0.00654236 | -93.76 | -6.9775e-05 |
+| 2:1 ratio calendar | 26,000 CE | Entry 31 Dec | -0.0380422 | +483.12 | -7.8743e-05 |
+| 2:1 ratio calendar | 26,000 CE | Exit 15 Jan | +0.0183505 | -251.58 | -7.2942e-05 |
+| 2:1 ratio calendar | 26,000 CE | Expiry 19 Jan | +0.0114289 | -121.05 | -9.4416e-05 |
+| 2:1 ratio calendar | Net | Entry 31 Dec | -0.0517394 | +697.26 | -7.4204e-05 |
+| 2:1 ratio calendar | Net | Exit 15 Jan | +0.0240606 | -369.30 | -6.5151e-05 |
+| 2:1 ratio calendar | Net | Expiry 19 Jan | +0.0179712 | -214.81 | -8.366e-05 |
 
 Side packages: puts 1, calls 2. 65 units per lot. INR per point squared and INR/day. Static spot, IV and implied carry. At front settlement, gamma is zero off strike and undefined at strike. Calendar longs remain live. A zero theta has no ratio.
 
@@ -156,12 +179,12 @@ Side packages: puts 1, calls 2. 65 units per lot. INR per point squared and INR/
 
 | Structure | Short | Sold | Bought | Net INR |
 |---|---|---|---|---|
-| Iron condor | 24,700 PE | -1,045.18 | +843.55 | -201.62 |
-| Iron condor | 26,500 CE | -1,350.30 | +975.97 | -374.33 |
-| Iron condor | Net | -2,395.48 | +1,819.53 | -575.95 |
-| 2:1 ratio calendar | 24,500 PE | -1,687.11 | +1,039.94 | -647.16 |
-| 2:1 ratio calendar | 26,500 CE | -2,700.60 | +1,941.52 | -759.08 |
-| 2:1 ratio calendar | Net | -4,387.71 | +2,981.46 | -1,406.25 |
+| Iron condor | 24,200 PE | -708.11 | +538.38 | -169.73 |
+| Iron condor | 26,000 CE | -1,794.33 | +1,344.12 | -450.21 |
+| Iron condor | Net | -2,502.44 | +1,882.50 | -619.94 |
+| 2:1 ratio calendar | 24,200 PE | -1,416.22 | +937.04 | -479.18 |
+| 2:1 ratio calendar | 26,000 CE | -3,588.67 | +2,395.95 | -1,192.72 |
+| 2:1 ratio calendar | Net | -5,004.88 | +3,332.98 | -1,671.90 |
 
 Side packages: puts 1, calls 2. 65 units per lot. Full repricing for +1 point at both expiries. Condor sells one and buys one wing. Calendar sells two front lots and buys one back lot per side package.
 
@@ -169,92 +192,79 @@ Side packages: puts 1, calls 2. 65 units per lot. Full repricing for +1 point at
 
 | Spot | -3 vol pts | +0 vol pts | +3 vol pts | +6 vol pts |
 |---|---|---|---|---|
-| -2 SD (24,058) | -9,419.65 | -8,744.49 | -8,318.06 | -8,086.10 |
-| -1 SD (24,724) | -4,267.32 | -4,701.98 | -5,145.56 | -5,621.68 |
-| +0 SD (25,391) | -1,139.45 | -2,288.00 | -3,417.51 | -4,398.83 |
-| +1 SD (26,057) | -2,507.30 | -3,529.44 | -4,396.12 | -5,141.80 |
-| +2 SD (26,724) | -8,099.53 | -7,595.18 | -7,382.52 | -7,358.55 |
+| -2 SD (23,717) | -8,070.41 | -7,642.63 | -7,415.45 | -7,353.15 |
+| -1 SD (24,398) | -2,798.48 | -3,541.08 | -4,264.91 | -4,958.64 |
+| +0 SD (25,079) | -1,049.59 | -2,242.50 | -3,383.00 | -4,365.15 |
+| +1 SD (25,759) | -4,463.55 | -4,993.22 | -5,466.98 | -5,926.15 |
+| +2 SD (26,440) | -10,207.17 | -9,378.88 | -8,857.70 | -8,559.92 |
 
-Current signed mark INR -2,288.00 per two-sided package. Instantaneous marks, no time decay or costs. 1 SD = original 15-day VIX half-width. Assume sticky strike and fixed forward basis. Back IV shock = front shock x sqrt(Tfront/Tback) = 0.886 times the shock for calendar longs.
+Current signed mark INR -2,242.50 per two-sided package. Instantaneous marks, no time decay or costs. 1 SD = original 15-day VIX half-width. Assume sticky strike and fixed forward basis. Back IV shock = front shock x sqrt(Tfront/Tback) = 0.877 times the shock for calendar longs.
 
 ## 2:1 ratio calendar / Black-76 scenario grid
 
 | Spot | -3 vol pts | +0 vol pts | +3 vol pts | +6 vol pts |
 |---|---|---|---|---|
-| -2 SD (24,058) | -29,848.15 | -33,771.68 | -37,927.60 | -42,341.35 |
-| -1 SD (24,724) | -7,007.13 | -11,205.38 | -15,856.67 | -21,175.49 |
-| +0 SD (25,391) | -245.75 | -2,694.25 | -7,047.94 | -12,793.23 |
-| +1 SD (26,057) | -2,720.41 | -6,995.32 | -12,239.78 | -18,324.95 |
-| +2 SD (26,724) | -23,151.62 | -27,573.82 | -32,407.95 | -37,702.56 |
+| -2 SD (23,717) | -28,767.53 | -32,312.80 | -36,141.19 | -40,299.18 |
+| -1 SD (24,398) | -5,316.43 | -9,195.24 | -13,740.97 | -19,038.17 |
+| +0 SD (25,079) | +134.56 | -2,622.75 | -7,161.91 | -12,918.80 |
+| +1 SD (25,759) | -7,507.55 | -12,130.33 | -17,214.52 | -22,881.86 |
+| +2 SD (26,440) | -36,722.22 | -39,699.72 | -43,366.58 | -47,594.95 |
 
-Current signed mark INR -2,694.25 per two-sided package. Instantaneous marks, no time decay or costs. 1 SD = original 15-day VIX half-width. Assume sticky strike and fixed forward basis. Back IV shock = front shock x sqrt(Tfront/Tback) = 0.886 times the shock for calendar longs.
+Current signed mark INR -2,622.75 per two-sided package. Instantaneous marks, no time decay or costs. 1 SD = original 15-day VIX half-width. Assume sticky strike and fixed forward basis. Back IV shock = front shock x sqrt(Tfront/Tback) = 0.877 times the shock for calendar longs.
 
 ## Market gamma exposure
 
 | Net GEX (INR cr) | Zero-gamma flip | Spot vs flip | Regime |
 |---|---|---|---|
-| +10,336.06 | 25,368.98 | above | Pinning / mean-reverting |
+| +16,596.73 | 24,928.12 | above | Pinning / mean-reverting |
 
-Dealer assumption: long calls, short puts. Dealer inventory is unobserved. INR crore per 1% spot move. Valid IV covers 99.2% of OI for 29 Dec, 05 Jan, 12 Jan, 19 Jan, 25 Jan (92.0% of all outstanding OI). Nearest sign change within +/-12%, holding IV and OI fixed. Missing flip means no verified crossing.
+Dealer assumption: long calls, short puts. Dealer inventory is unobserved. INR crore per 1% spot move. Valid IV covers 99.1% of OI for 05 Jan, 12 Jan, 19 Jan, 25 Jan (88.3% of all outstanding OI). Nearest sign change within +/-12%, holding IV and OI fixed. Missing flip means no verified crossing.
 
 ## GEX by strike
 
 | Strike | INR cr | Strike | INR cr | Strike | INR cr | Strike | INR cr |
 |---|---|---|---|---|---|---|---|
-| 12,000 | -0.003 | 21,900 | +0.002 | 24,300 | -204.237 | 26,700 | +117.533 |
-| 13,000 | -0.002 | 21,950 | +0.018 | 24,350 | -99.585 | 26,750 | +16.575 |
-| 14,000 | -0.001 | 22,000 | -5.248 | 24,400 | -255.225 | 26,800 | +122.069 |
-| 15,000 | -0.019 | 22,050 | +0.014 | 24,450 | -65.659 | 26,850 | +6.303 |
-| 16,000 | -0.034 | 22,100 | -0.016 | 24,500 | -873.203 | 26,900 | +47.895 |
-| 16,500 | -0.002 | 22,150 | +0.020 | 24,550 | -123.098 | 26,950 | +7.978 |
-| 17,000 | -0.049 | 22,200 | -0.349 | 24,600 | -528.474 | 27,000 | +334.733 |
-| 18,000 | -0.036 | 22,250 | +0.015 | 24,650 | -198.118 | 27,050 | +8.470 |
-| 19,000 | +0.226 | 22,300 | +0.196 | 24,700 | -784.972 | 27,100 | +69.950 |
-| 19,500 | -0.080 | 22,350 | +0.157 | 24,750 | -405.015 | 27,150 | +2.929 |
-| 20,000 | -0.480 | 22,400 | -0.132 | 24,800 | -1,486.176 | 27,200 | +98.224 |
-| 20,050 | -0.004 | 22,450 | +0.024 | 24,850 | -711.139 | 27,250 | +5.765 |
-| 20,100 | -0.008 | 22,500 | -6.903 | 24,900 | -1,894.405 | 27,300 | +24.514 |
-| 20,150 | -0.006 | 22,550 | +0.056 | 24,950 | -904.665 | 27,350 | +2.916 |
-| 20,200 | -0.005 | 22,600 | -0.315 | 25,000 | -5,286.754 | 27,400 | +16.950 |
-| 20,250 | -0.001 | 22,650 | +0.375 | 25,050 | -2,023.540 | 27,450 | +0.563 |
-| 20,300 | -0.006 | 22,700 | +0.822 | 25,100 | -4,219.169 | 27,500 | +97.487 |
-| 20,350 | -0.003 | 22,750 | +0.436 | 25,150 | -4,182.349 | 27,550 | +0.788 |
-| 20,400 | -0.004 | 22,800 | -1.282 | 25,200 | -10,719.456 | 27,600 | +5.728 |
-| 20,450 | -0.004 | 22,850 | +0.196 | 25,250 | -5,958.681 | 27,650 | +0.508 |
-| 20,500 | -0.170 | 22,900 | +0.018 | 25,300 | -7,273.612 | 27,700 | +7.795 |
-| 20,550 | -0.003 | 22,950 | +0.062 | 25,350 | -220.167 | 27,750 | +0.297 |
-| 20,600 | -0.008 | 23,000 | -34.192 | 25,400 | +8,197.449 | 27,800 | +2.933 |
-| 20,650 | -0.002 | 23,050 | +0.029 | 25,450 | +6,879.491 | 27,850 | +0.236 |
-| 20,700 | -0.004 | 23,100 | -0.296 | 25,500 | +12,518.979 | 27,900 | +4.000 |
-| 20,750 | -0.001 | 23,150 | +0.060 | 25,550 | +4,503.142 | 27,950 | +0.039 |
-| 20,800 | -0.015 | 23,200 | -3.221 | 25,600 | +6,613.460 | 28,000 | +22.229 |
-| 20,850 | -0.005 | 23,250 | -0.104 | 25,650 | +3,975.081 | 28,050 | +0.068 |
-| 20,900 | -0.009 | 23,300 | -2.436 | 25,700 | +3,530.997 | 28,100 | +0.510 |
-| 20,950 | -0.011 | 23,350 | -0.268 | 25,750 | +1,671.741 | 28,150 | +0.587 |
-| 21,000 | -4.581 | 23,400 | -2.631 | 25,800 | +2,611.224 | 28,200 | +0.297 |
-| 21,050 | -0.002 | 23,450 | -0.002 | 25,850 | +738.478 | 28,250 | +0.028 |
-| 21,100 | -0.046 | 23,500 | -44.348 | 25,900 | +1,188.028 | 28,300 | +0.210 |
-| 21,150 | -0.057 | 23,550 | -8.761 | 25,950 | +378.418 | 28,350 | +0.182 |
-| 21,200 | -0.038 | 23,600 | -25.446 | 26,000 | +2,694.216 | 28,400 | +0.609 |
-| 21,250 | +0.015 | 23,650 | -2.294 | 26,050 | +210.417 | 28,450 | +0.014 |
-| 21,300 | +0.033 | 23,700 | -24.168 | 26,100 | +617.569 | 28,500 | +5.558 |
-| 21,350 | +0.042 | 23,750 | -3.386 | 26,150 | +142.398 | 28,550 | +0.016 |
-| 21,400 | +0.033 | 23,800 | -51.885 | 26,200 | +636.101 | 28,600 | +0.091 |
-| 21,450 | +0.052 | 23,850 | -4.705 | 26,250 | +154.006 | 28,650 | +0.018 |
-| 21,500 | -1.115 | 23,900 | -50.750 | 26,300 | +317.353 | 28,700 | +0.739 |
-| 21,550 | +0.052 | 23,950 | -10.974 | 26,350 | +59.995 | 29,000 | -0.005 |
-| 21,600 | -0.004 | 24,000 | -405.007 | 26,400 | +212.667 | 30,000 | -0.625 |
-| 21,650 | +0.053 | 24,050 | -37.327 | 26,450 | +45.224 | 31,000 | +0.196 |
-| 21,700 | +0.033 | 24,100 | -63.400 | 26,500 | +667.042 | 31,500 | +0.219 |
-| 21,750 | +0.050 | 24,150 | -24.781 | 26,550 | +45.806 | 33,000 | +0.060 |
-| 21,800 | +0.060 | 24,200 | -199.968 | 26,600 | +144.423 | 34,500 | +0.038 |
-| 21,850 | +0.044 | 24,250 | -33.526 | 26,650 | +17.573 |  |  |
+| 21,000 | -4.851 | 23,550 | -23.323 | 25,300 | +3,720.294 | 27,050 | +2.950 |
+| 21,150 | -0.058 | 23,600 | -49.863 | 25,350 | +2,396.722 | 27,100 | +40.053 |
+| 21,500 | -1.105 | 23,650 | -4.199 | 25,400 | +3,009.857 | 27,150 | +2.256 |
+| 21,800 | -0.044 | 23,700 | -47.813 | 25,450 | +2,132.340 | 27,200 | +60.293 |
+| 21,900 | -0.022 | 23,750 | -7.294 | 25,500 | +4,498.484 | 27,250 | +1.641 |
+| 22,000 | -10.494 | 23,800 | -97.344 | 25,550 | +1,159.548 | 27,300 | +12.998 |
+| 22,100 | -0.023 | 23,850 | -9.666 | 25,600 | +2,534.662 | 27,350 | +1.150 |
+| 22,150 | -0.000 | 23,900 | -101.379 | 25,650 | +901.359 | 27,400 | +7.908 |
+| 22,200 | -0.119 | 23,950 | -19.020 | 25,700 | +1,855.029 | 27,450 | +0.681 |
+| 22,250 | -0.002 | 24,000 | -669.851 | 25,750 | +633.727 | 27,500 | +49.456 |
+| 22,300 | -0.136 | 24,050 | -27.985 | 25,800 | +1,436.463 | 27,550 | +1.001 |
+| 22,350 | -0.002 | 24,100 | -182.950 | 25,850 | +588.159 | 27,600 | +3.797 |
+| 22,400 | -0.199 | 24,150 | -42.908 | 25,900 | +846.548 | 27,650 | +0.550 |
+| 22,450 | -0.003 | 24,200 | -315.483 | 25,950 | +247.228 | 27,700 | +5.548 |
+| 22,500 | -8.257 | 24,250 | -63.038 | 26,000 | +1,751.512 | 27,750 | +0.112 |
+| 22,550 | -0.065 | 24,300 | -403.252 | 26,050 | +226.983 | 27,800 | +1.890 |
+| 22,600 | -0.194 | 24,350 | -100.112 | 26,100 | +485.459 | 27,850 | -0.004 |
+| 22,650 | -0.010 | 24,400 | -413.253 | 26,150 | +217.523 | 27,900 | +2.855 |
+| 22,700 | -0.155 | 24,450 | -204.549 | 26,200 | +461.710 | 27,950 | -0.008 |
+| 22,750 | -0.016 | 24,500 | -1,505.760 | 26,250 | +118.176 | 28,000 | +19.847 |
+| 22,800 | -2.248 | 24,550 | -338.278 | 26,300 | +404.809 | 28,050 | -0.003 |
+| 22,850 | -0.055 | 24,600 | -1,409.476 | 26,350 | +39.697 | 28,100 | +0.028 |
+| 22,900 | -2.576 | 24,650 | -432.097 | 26,400 | +207.316 | 28,150 | +0.366 |
+| 22,950 | -0.005 | 24,700 | -1,782.328 | 26,450 | +25.447 | 28,200 | +0.030 |
+| 23,000 | -68.977 | 24,750 | -550.408 | 26,500 | +721.569 | 28,250 | +0.004 |
+| 23,050 | -0.057 | 24,800 | -2,000.623 | 26,550 | +33.584 | 28,300 | -0.004 |
+| 23,100 | -0.827 | 24,850 | -644.212 | 26,600 | +149.133 | 28,350 | +0.001 |
+| 23,150 | -0.077 | 24,900 | -2,143.765 | 26,650 | +17.859 | 28,400 | +0.444 |
+| 23,200 | -16.019 | 24,950 | -679.148 | 26,700 | +102.655 | 28,450 | -0.003 |
+| 23,250 | -0.070 | 25,000 | -2,901.769 | 26,750 | +7.788 | 28,500 | +6.739 |
+| 23,300 | -2.098 | 25,050 | -533.334 | 26,800 | +115.974 | 28,550 | -0.002 |
+| 23,350 | -0.297 | 25,100 | -419.729 | 26,850 | +6.277 | 28,600 | +0.020 |
+| 23,400 | -3.857 | 25,150 | +812.584 | 26,900 | +55.071 | 28,650 | -0.002 |
+| 23,450 | -0.356 | 25,200 | +1,099.592 | 26,950 | +3.335 | 28,700 | +0.170 |
+| 23,500 | -94.803 | 25,250 | +1,355.627 | 27,000 | +336.153 |  |  |
 
 Read down each pair. Sum of valid signed exposures across the stated expiries.
 
 ## EMA Band + HalfTrend stock scan
 
 
-Unavailable for 2026-12-28. No verified scanner results for this session.
+Unavailable for 2026-12-30. No verified scanner results for this session.
 
 Today's Nifty/VIX taken from the NSE index file (Yahoo was behind).
